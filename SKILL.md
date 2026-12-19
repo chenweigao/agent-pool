@@ -1,0 +1,67 @@
+---
+name: agent-pool
+description: >-
+  Run high-concurrency (10-100+) headless agent worker pools via `agent-pool` supporting
+  Kimi Code (`kimi`) and Qoder CLI (`qodercli`), with cascading multi-provider failover,
+  zero-backoff local retry proxy, detached git worktree isolation, anti-cheat verification,
+  organizational memory, and Raft Sketch live monitoring.
+---
+
+# Skill: High-Concurrency Agent Pool (`agent-pool`)
+
+Orchestrate **10–100+ parallel headless workers** on **Kimi Code (`kimi`)** or **Qoder CLI (`qodercli`)** using `scripts/agent_pool.py`, bypassing session concurrency ceilings and config-file lock contention.
+
+## Core Commands
+
+```bash
+# Check backend availability and model aliases
+python3 scripts/agent_pool.py models
+python3 scripts/agent_pool.py doctor --backend all
+
+# Run a cascading multi-provider batch from a JSON/JSONL manifest
+python3 scripts/agent_pool.py run \
+  --model-pool "kimi/openai/gpt-4.1,kimi/anthropic/claude-sonnet-4,qoder/auto" \
+  --pool-strategy cascade \
+  --bucket-max-tasks "qoder/auto=120" \
+  --tasks /tmp/tasks.json \
+  --concurrency 32 \
+  --memory ~/.config/agent-pool/memory.jsonl \
+  --report /tmp/pool_report.json
+
+# Isolated parallel code-editing with git worktrees, anti-cheat & verify feedback loop
+python3 scripts/agent_pool.py run \
+  --backend kimi --model openai/gpt-4.1 \
+  --tasks /tmp/fix_tasks.json \
+  --worktree auto --patch-dir /tmp/patches \
+  --forbidden-paths "testdata/golden/**" \
+  --anti-cheat \
+  --verify-cmd 'pytest -q tests/focused' \
+  --concurrency 16 --report /tmp/fix_report.json
+
+# Monitor live progress, retry failures, merge & deduplicate
+python3 scripts/agent_pool.py status --report /tmp/pool_report.json
+python3 scripts/agent_pool.py retry --report /tmp/pool_report.json --in-place --concurrency 16
+python3 scripts/agent_pool.py merge --report /tmp/wave1.json --report /tmp/wave1.retry.json --dedup --out /tmp/merged.json
+
+# Organizational memory compounding loop
+python3 scripts/agent_pool.py memory ingest --store ~/.config/agent-pool/memory.jsonl --verdicts /tmp/verified.json --repo-dir /path/to/repo
+python3 scripts/agent_pool.py memory digest --store ~/.config/agent-pool/memory.jsonl --agents-md-snippet --out /tmp/memory_digest.md
+
+# Launch live Raft Sketch telemetry dashboard
+python3 monitor/monitor.py --host 127.0.0.1 --port 8130
+```
+
+## Key Reliability & Isolation Mechanics
+
+1. **Zero-Backoff Local Transparent Retry Proxy**: Loopback `127.0.0.1` proxy absorbs transient `429` bursts at 0ms backoff, sniffs SSE/JSON token usage, and fails fast on `402` / `QUOTA_EXHAUSTED`.
+2. **Per-Bucket Cascading Failover & Quota Auto-Switch**: Each `(backend, model)` gets an independent `AdaptiveConcurrencyGate`, circuit breaker (`--bucket-fail-threshold`), optional cap (`--bucket-max-tasks`), and 90% cross-pool quota auto-switch via `scripts/quota_ledger.py`.
+3. **Zero Config Lock Contention & CPU Thread Caps**: Each worker runs in a `0700` temp config directory with `OMP/MKL/OPENBLAS/TORCH_NUM_THREADS=2`, `RAYON_NUM_THREADS=4`, `GOMAXPROCS=4` injected by default.
+4. **Worktree + Anti-Cheat + Feedback Retry**: `--worktree auto` isolates edits, `--allowed-paths` / `--forbidden-paths` enforce file ownership, `--anti-cheat` blocks test skips & lint suppressions, and failed verification feeds `<previous_attempt_feedback>` into the next attempt.
+
+## UI & Design System (`Raft Sketch & Pixel Systems`)
+
+`agent-pool` and `monitor/` standardize on the **Raft Sketch** design token system bundled in `design/` and `skills/raft-sketch-design/`:
+
+- **W3C DTCG Tokens**: `design/raft-sketch.tokens.json`
+- **CSS Variables + `.raft-frame-double`**: `design/raft-sketch.css`
+- **Double Hand-Drawn Technical Diagrams (`Outer-B + Card-A`)**: `skills/raft-sketch-design/scripts/sketchify-svg.ts` & `design/outer-b-card-a-specimen.svg`

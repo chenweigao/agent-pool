@@ -1,0 +1,2044 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Pool · Raft Sketch 监控台</title>
+<style>
+@font-face {
+  font-family: "Inter";
+  src: url("/assets/fonts/inter-var.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/assets/fonts/jetbrains-mono-var.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ============================================================================
+   Design Tokens — blogv2 Raft Sketch & Pixel Systems Theme (Restrained v3.2)
+   Shadow Budget: hard offset shadows reserved strictly for <= 2 structural layers
+   (primary CTAs, selected/active pool cards, floating modals/toast).
+   ============================================================================ */
+:root {
+  --raft-ink: #141111;
+  --raft-ink-soft: rgba(20, 17, 17, 0.76);
+  --raft-ink-muted: rgba(20, 17, 17, 0.62);
+  --raft-line: #141111;
+  --raft-seam: rgba(20, 17, 17, 0.30);
+  --raft-hairline: rgba(20, 17, 17, 0.13);
+  --raft-dot: rgba(20, 17, 17, 0.085);
+
+  --raft-canvas: #ffffff;
+  --raft-paper: #fdfbf5;
+  --raft-muted-fill: #f5f3ec;
+
+  --raft-yellow: #f8d848;
+  --raft-yellow-hover: #eccb37;
+  --raft-yellow-soft: #fef8db;
+  --raft-cyan: #5ccfe6;
+  --raft-cyan-soft: #e6f8fc;
+  --raft-lime: #a6df62;
+  --raft-lime-soft: #effbe1;
+  --raft-lavender: #c9b6f4;
+  --raft-lavender-soft: #f4effd;
+  --raft-orange: #f5a962;
+  --raft-orange-soft: #fef1e3;
+  --raft-coral: #f07a6e;
+  --raft-coral-soft: #fdece9;
+
+  --raft-green-ink: #166534;
+  --raft-blue-ink: #1d6a96;
+  --raft-amber-ink: #9a3412;
+  --raft-red-ink: #b91c1c;
+  --raft-purple-ink: #5b3ea8;
+
+  --raft-shadow-sm: 2px 2px 0 #141111;
+  --raft-shadow-md: 4px 4px 0 #141111;
+  --raft-shadow-lg: 5px 5px 0 #141111;
+
+  --raft-r-sticker: 4px;
+  --raft-r-chip: 6px;
+  --raft-r-control: 8px;
+  --raft-r-card: 10px;
+  --raft-r-shell: 12px;
+
+  --drawer-w: 540px;
+
+  --font-sans: "Space Grotesk", "Inter", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "Space Mono", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* Warm Charcoal Raft Drafting Board */
+html.dark {
+  --raft-ink: #f4efe4;
+  --raft-ink-soft: rgba(244, 239, 228, 0.80);
+  --raft-ink-muted: rgba(244, 239, 228, 0.58);
+  --raft-line: rgba(244, 239, 228, 0.42);
+  --raft-seam: rgba(244, 239, 228, 0.22);
+  --raft-hairline: rgba(244, 239, 228, 0.11);
+  --raft-dot: rgba(244, 239, 228, 0.08);
+
+  --raft-canvas: #151412;
+  --raft-paper: #1e1c19;
+  --raft-muted-fill: #272420;
+
+  --raft-yellow: #f8d848;
+  --raft-yellow-hover: #eccb37;
+  --raft-yellow-soft: rgba(248, 216, 72, 0.16);
+  --raft-cyan: #5ccfe6;
+  --raft-cyan-soft: rgba(92, 207, 230, 0.15);
+  --raft-lime: #a6df62;
+  --raft-lime-soft: rgba(166, 223, 98, 0.15);
+  --raft-lavender: #c9b6f4;
+  --raft-lavender-soft: rgba(201, 182, 244, 0.16);
+  --raft-orange: #f5a962;
+  --raft-orange-soft: rgba(245, 169, 98, 0.16);
+  --raft-coral: #f07a6e;
+  --raft-coral-soft: rgba(240, 122, 110, 0.16);
+
+  --raft-green-ink: #a6df62;
+  --raft-blue-ink: #5ccfe6;
+  --raft-amber-ink: #f5a962;
+  --raft-red-ink: #f07a6e;
+  --raft-purple-ink: #c9b6f4;
+
+  --raft-shadow-sm: 2px 2px 0 #070605;
+  --raft-shadow-md: 4px 4px 0 #070605;
+  --raft-shadow-lg: 5px 5px 0 #070605;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--raft-ink);
+  background-color: var(--raft-canvas);
+  background-image: radial-gradient(var(--raft-dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+body.is-resizing, body.is-resizing * { user-select: none !important; cursor: col-resize !important; }
+
+/* 3-Pane Workspace with Draggable Drawer Resizer */
+.raft-shell {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+.raft-shell.drawer-open {
+  grid-template-columns: 232px minmax(0, 1fr) 6px var(--drawer-w, 540px);
+}
+
+/* Mobile Compact Bar (shown <= 780px when rail collapses) */
+.raft-mobile-nav {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--raft-paper);
+  border-bottom: 1.5px solid var(--raft-line);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.raft-mobile-tabs { display: flex; gap: 4px; flex-shrink: 0; }
+
+/* Left Paper Navigation Rail */
+.raft-rail {
+  display: flex;
+  flex-direction: column;
+  background: var(--raft-paper);
+  border-right: 1.5px solid var(--raft-line);
+  min-width: 0;
+  overflow: hidden;
+}
+.raft-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--raft-seam);
+  background: var(--raft-canvas);
+  flex-shrink: 0;
+}
+.raft-brand-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.raft-logo {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--raft-r-chip);
+  background: var(--raft-yellow);
+  color: #141111;
+  border: 1.5px solid #141111;
+  box-shadow: var(--raft-shadow-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+.raft-brand-title { font-size: 14.5px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+.raft-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--raft-lime);
+  border: 1.5px solid #141111;
+  flex-shrink: 0;
+}
+.raft-dot.pulse { animation: raftPulse 1.9s ease-in-out infinite; }
+.raft-dot.bad { background: var(--raft-coral); }
+.raft-dot.idle { background: var(--raft-muted-fill); }
+@keyframes raftPulse { 50% { opacity: 0.45; } }
+
+.raft-rail-scroll { flex: 1 1 auto; overflow-y: auto; padding: 10px 9px; }
+.raft-rail-sec {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--raft-ink-muted);
+  padding: 10px 6px 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.raft-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6.5px 9px;
+  margin-bottom: 3px;
+  border-radius: var(--raft-r-control);
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--raft-ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.raft-nav-item:hover { background: var(--raft-yellow-soft); color: var(--raft-ink); }
+.raft-nav-item.active {
+  background: var(--raft-yellow);
+  border-color: #141111;
+  color: #141111;
+  font-weight: 700;
+  box-shadow: var(--raft-shadow-sm);
+}
+.raft-nav-label { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.raft-nav-ico { width: 15px; height: 15px; flex-shrink: 0; }
+
+/* Stickers — flat hairline by default (Restrained Density Discipline) */
+.raft-sticker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 2px 6.5px;
+  border: 1px solid var(--raft-seam);
+  border-radius: var(--raft-r-sticker);
+  background: var(--raft-canvas);
+  color: var(--raft-ink);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.raft-sticker.yellow { background: var(--raft-yellow-soft); border-color: var(--raft-seam); }
+.raft-sticker.yellow-solid { background: var(--raft-yellow); color: #141111; border-color: #141111; }
+.raft-sticker.cyan { background: var(--raft-cyan-soft); color: var(--raft-blue-ink); border-color: var(--raft-seam); }
+.raft-sticker.lime { background: var(--raft-lime-soft); color: var(--raft-green-ink); border-color: var(--raft-seam); }
+.raft-sticker.lime-solid { background: var(--raft-lime); color: #141111; border-color: #141111; }
+.raft-sticker.lavender { background: var(--raft-lavender-soft); color: var(--raft-purple-ink); border-color: var(--raft-seam); }
+.raft-sticker.orange { background: var(--raft-orange-soft); color: var(--raft-amber-ink); border-color: var(--raft-seam); }
+.raft-sticker.coral { background: var(--raft-coral-soft); color: var(--raft-red-ink); border-color: var(--raft-seam); }
+.raft-sticker.coral-solid { background: var(--raft-coral); color: #141111; border-color: #141111; }
+.raft-sticker.muted { background: var(--raft-muted-fill); color: var(--raft-ink-muted); border-color: var(--raft-hairline); }
+
+.raft-nav-item.active .raft-sticker { background: #ffffff; color: #141111; border-color: #141111; }
+
+/* Rail Quick-Jump Pools (Flat crisp border) */
+.raft-rail-pool {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px;
+  margin-bottom: 5px;
+  border-radius: var(--raft-r-control);
+  border: 1px solid var(--raft-seam);
+  background: var(--raft-canvas);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.raft-rail-pool:hover { border-color: var(--raft-line); background: var(--raft-yellow-soft); }
+.raft-rail-pool.selected { border: 1.5px solid var(--raft-line); background: var(--raft-cyan-soft); }
+.raft-rail-pool-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; }
+.raft-rail-pool-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.raft-rail-mini-bar { height: 4px; border-radius: 3px; background: var(--raft-muted-fill); border: 1px solid var(--raft-seam); overflow: hidden; }
+.raft-rail-mini-fill { height: 100%; background: var(--raft-lime); transition: width 0.3s; }
+.raft-rail-pool-sub { font-family: var(--font-mono); font-size: 10.5px; color: var(--raft-ink-muted); display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.raft-rail-empty { font-size: 11.5px; color: var(--raft-ink-muted); padding: 6px; }
+
+/* Rail Footer: Flat Host Card + Primary Tactile CTA */
+.raft-rail-foot {
+  border-top: 1px solid var(--raft-seam);
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--raft-paper);
+}
+.raft-host-box {
+  background: var(--raft-canvas);
+  border: 1px solid var(--raft-seam);
+  border-radius: var(--raft-r-control);
+  padding: 7px 9px;
+  font-size: 11px;
+}
+.raft-host-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; font-weight: 700; color: var(--raft-ink-soft); }
+.raft-host-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-family: var(--font-mono); font-size: 10.5px; color: var(--raft-ink-muted); font-variant-numeric: tabular-nums; }
+.raft-host-grid b { color: var(--raft-ink); font-weight: 700; }
+.raft-host-bar { height: 5px; border-radius: 3px; background: var(--raft-muted-fill); border: 1px solid var(--raft-hairline); overflow: hidden; margin-top: 5px; }
+.raft-host-fill { height: 100%; background: var(--raft-lime); transition: width 0.3s; }
+.raft-host-fill.warn { background: var(--raft-orange); }
+.raft-host-fill.bad { background: var(--raft-coral); }
+.raft-rail-actions { display: flex; gap: 6px; }
+
+/* Buttons — Secondary flat hairline; Primary keeps signature tactile hard shadow */
+.raft-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: var(--raft-canvas);
+  color: var(--raft-ink);
+  border: 1px solid var(--raft-seam);
+  border-radius: var(--raft-r-control);
+  padding: 5.5px 11px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+.raft-btn:hover { background: var(--raft-yellow-soft); border-color: var(--raft-line); }
+.raft-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+.raft-btn.primary {
+  background: var(--raft-yellow);
+  color: #141111;
+  border: 1.5px solid #141111;
+  font-weight: 700;
+  box-shadow: var(--raft-shadow-sm);
+}
+.raft-btn.primary:hover { background: var(--raft-yellow-hover); }
+.raft-btn.primary:active { transform: translate(2px, 2px); box-shadow: none; }
+.raft-btn.cyan { background: var(--raft-cyan-soft); color: var(--raft-blue-ink); border-color: var(--raft-seam); }
+.raft-btn.cyan:hover { background: var(--raft-cyan); color: #141111; border-color: #141111; }
+.raft-btn.danger { color: var(--raft-red-ink); }
+.raft-btn.danger:hover { background: var(--raft-coral-soft); border-color: var(--raft-line); }
+.raft-btn.active { background: var(--raft-yellow); color: #141111; border-color: #141111; font-weight: 700; }
+.raft-btn.sm { padding: 3.5px 8.5px; font-size: 11.5px; border-radius: var(--raft-r-chip); }
+
+/* Center Workspace */
+.raft-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+.raft-topbar {
+  height: 52px;
+  flex-shrink: 0;
+  background: var(--raft-paper);
+  border-bottom: 1.5px solid var(--raft-line);
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.raft-topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
+.raft-page-title { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+
+/* Single concise active-route pill in topbar (no overflow/duplication) */
+.raft-route-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--raft-r-chip);
+  border: 1px solid var(--raft-seam);
+  background: var(--raft-canvas);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--raft-ink-soft);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 420px;
+}
+.raft-route-pill:hover { background: var(--raft-yellow-soft); border-color: var(--raft-line); }
+.raft-route-pill b { color: var(--raft-green-ink); }
+
+.raft-topbar-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.raft-search {
+  width: 180px;
+  height: 29px;
+  padding: 0 9px;
+  border-radius: var(--raft-r-chip);
+  border: 1px solid var(--raft-seam);
+  background: var(--raft-canvas);
+  color: var(--raft-ink);
+  font-size: 12px;
+  font-family: var(--font-mono);
+  outline: none;
+  transition: width 160ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+.raft-search:focus { border-color: var(--raft-line); background: var(--raft-yellow-soft); width: 224px; }
+.raft-clock { font-family: var(--font-mono); font-size: 11px; color: var(--raft-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.raft-content {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px 22px 44px;
+}
+.raft-content-inner {
+  max-width: 1520px;
+  margin: 0 auto;
+}
+
+.raft-banner {
+  background: var(--raft-coral-soft);
+  border: 1px solid var(--raft-line);
+  border-left: 4px solid var(--raft-coral);
+  color: var(--raft-ink);
+  border-radius: var(--raft-r-control);
+  padding: 8px 13px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.hidden { display: none !important; }
+
+/* Compact KPI Strip (flat crisp hairline + 3px semantic top bar) */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.kpi {
+  background: var(--raft-canvas);
+  border: 1px solid var(--raft-seam);
+  border-radius: var(--raft-r-control);
+  padding: 10px 12px;
+  position: relative;
+  overflow: hidden;
+}
+.kpi::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: var(--raft-yellow);
+}
+.kpi.tone-lime::before { background: var(--raft-lime); }
+.kpi.tone-cyan::before { background: var(--raft-cyan); }
+.kpi.tone-lavender::before { background: var(--raft-lavender); }
+.kpi.tone-orange::before { background: var(--raft-orange); }
+.kpi.tone-coral::before { background: var(--raft-coral); }
+.kpi-label { font-family: var(--font-mono); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--raft-ink-muted); margin-bottom: 3px; }
+.kpi-val { font-family: var(--font-mono); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--raft-ink); line-height: 1.2; }
+.kpi-val .of { font-size: 12px; font-weight: 400; color: var(--raft-ink-muted); }
+.kpi-val.green { color: var(--raft-green-ink); }
+.kpi-val.blue { color: var(--raft-blue-ink); }
+.kpi-val.amber { color: var(--raft-amber-ink); }
+.kpi-val.red { color: var(--raft-red-ink); }
+.kpi-sub { font-size: 11px; color: var(--raft-ink-muted); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Section Header */
+.sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 16px 0 9px;
+  flex-wrap: wrap;
+}
+.sec-head:first-child { margin-top: 0; }
+.sec-title { font-size: 13.5px; font-weight: 700; color: var(--raft-ink); display: flex; align-items: center; gap: 7px; letter-spacing: -0.015em; }
+.sec-tabs {
+  display: inline-flex;
+  gap: 3px;
+  background: var(--raft-muted-fill);
+  padding: 2.5px;
+  border-radius: var(--raft-r-chip);
+  border: 1px solid var(--raft-seam);
+}
+.sec-tab {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--raft-ink-muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2.5px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.sec-tab.active { background: var(--raft-yellow); color: #141111; border-color: #141111; }
+
+/* Overview Split Row: 15m Sparkline (1.25fr) + Compact Quota Strip (1fr) */
+.overview-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 12px;
+  margin: 14px 0 6px;
+}
+.panel-box {
+  background: var(--raft-paper);
+  border: 1px solid var(--raft-seam);
+  border-radius: var(--raft-r-card);
+  padding: 12px 14px;
+  min-width: 0;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.panel-title { font-size: 12.5px; font-weight: 700; color: var(--raft-ink); display: flex; align-items: center; gap: 6px; }
+.spark-legend { display: flex; gap: 10px; font-size: 10.5px; font-family: var(--font-mono); color: var(--raft-ink-muted); }
+.spark-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.spark-dot { width: 8px; height: 8px; border-radius: 2px; border: 1px solid #141111; display: inline-block; }
+.spark-svg { width: 100%; height: 74px; display: block; background: var(--raft-canvas); border: 1px solid var(--raft-hairline); border-radius: var(--raft-r-chip); }
+.spark-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--raft-ink-muted);
+}
+.spark-metrics b { color: var(--raft-ink); }
+
+/* Compact Quota Rows inside Overview Split Panel */
+.cq-list { display: flex; flex-direction: column; gap: 7px; }
+.cq-row {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr) 54px;
+  gap: 8px;
+  align-items: center;
+  font-size: 11.5px;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 5px;
+}
+.cq-row:hover { background: var(--raft-yellow-soft); }
+.cq-name { font-family: var(--font-mono); font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--raft-ink-soft); }
+.cq-bar { position: relative; height: 7px; border-radius: 3px; background: var(--raft-muted-fill); border: 1px solid var(--raft-seam); overflow: visible; }
+.cq-fill { height: 100%; border-radius: 2px; background: var(--raft-lime); transition: width 0.3s; }
+.cq-fill.warn { background: var(--raft-orange); }
+.cq-fill.bad { background: var(--raft-coral); }
+.cq-fill.neutral { background: var(--raft-lavender); }
+.cq-pct { font-family: var(--font-mono); font-size: 11px; font-weight: 700; text-align: right; color: var(--raft-green-ink); font-variant-numeric: tabular-nums; }
+.cq-pct.warn { color: var(--raft-amber-ink); }
+.cq-pct.bad { color: var(--raft-red-ink); }
+.cq-pct.muted { color: var(--raft-ink-muted); }
+
+/* Live Pool Cards — ONE of the 2 allowed hard-shadow layers */
+.pool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+  gap: 13px;
+}
+.pcard {
+  background: var(--raft-canvas);
+  border: 1.5px solid var(--raft-line);
+  border-radius: var(--raft-r-card);
+  box-shadow: var(--raft-shadow-sm);
+  padding: 13px 15px;
+  min-width: 0;
+  transition: box-shadow 120ms ease, border-color 120ms ease;
+}
+.pcard:hover { box-shadow: var(--raft-shadow-md); }
+.pcard.selected { box-shadow: 4px 4px 0 var(--raft-yellow), 4px 4px 0 1.5px #141111; }
+.pcard-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pcard-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
+.pcard-title { font-size: 14.5px; font-weight: 700; letter-spacing: -0.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcard-title-wrap:hover .pcard-title { text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: var(--raft-yellow); }
+.pcard-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.path { font-family: var(--font-mono); color: var(--raft-ink-muted); font-size: 10.5px; margin: 2px 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.abort-note {
+  background: var(--raft-coral-soft);
+  border: 1px solid var(--raft-seam);
+  border-left: 4px solid var(--raft-coral);
+  border-radius: var(--raft-r-chip);
+  padding: 5px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+/* Unified Inline Metric Strip + Progress Bar (replaces 6 nested boxes) */
+.stat-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.stat-line-nums { display: flex; flex-wrap: wrap; gap: 10px; color: var(--raft-ink-muted); }
+.stat-line-nums b { color: var(--raft-ink); font-weight: 700; }
+.stat-line-nums b.green { color: var(--raft-green-ink); }
+.stat-line-nums b.blue { color: var(--raft-blue-ink); }
+.stat-line-nums b.red { color: var(--raft-red-ink); }
+.stat-line-rate { font-weight: 700; color: var(--raft-ink); }
+
+.bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--raft-muted-fill); border: 1px solid var(--raft-line); margin-bottom: 9px; }
+.seg { height: 100%; }
+.seg.ok { background: var(--raft-lime); }
+.seg.skip { background: var(--raft-seam); }
+.seg.fail { background: var(--raft-coral); }
+.seg.run { background: var(--raft-cyan); animation: raftPulse 1.6s infinite; }
+
+.meta { color: var(--raft-ink-muted); font-size: 11.5px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; font-family: var(--font-mono); }
+.meta i { color: var(--raft-seam); font-style: normal; }
+.meta .hi { color: var(--raft-ink); font-weight: 700; background: var(--raft-yellow-soft); padding: 0 5px; border-radius: 3px; }
+
+/* Aligned Micro-Table for Buckets & Proxies (replaces sprawling sticker wall) */
+.micro-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  margin-bottom: 8px;
+  background: var(--raft-paper);
+  border: 1px solid var(--raft-hairline);
+  border-radius: var(--raft-r-chip);
+  overflow: hidden;
+}
+.micro-tbl th, .micro-tbl td {
+  padding: 3.5px 7px;
+  text-align: left;
+  border-bottom: 1px solid var(--raft-hairline);
+  font-variant-numeric: tabular-nums;
+}
+.micro-tbl th { font-size: 10px; text-transform: uppercase; color: var(--raft-ink-muted); font-weight: 700; background: var(--raft-muted-fill); }
+.micro-tbl tr:last-child td { border-bottom: none; }
+.micro-tbl td.num { text-align: right; white-space: nowrap; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+.tasks { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+.task {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--raft-ink);
+  background: var(--raft-cyan-soft);
+  border: 1px solid var(--raft-seam);
+  border-radius: var(--raft-r-chip);
+  padding: 2px 7px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.task:hover { background: var(--raft-yellow); color: #141111; border-color: #141111; }
+.task.idle-warn { background: var(--raft-orange-soft); border-color: var(--raft-line); }
+.task.idle-bad { background: var(--raft-coral-soft); border-color: var(--raft-line); }
+.task .mtag { color: var(--raft-ink-muted); margin-right: 4px; font-size: 10px; }
+.task em { font-style: normal; color: var(--raft-ink-muted); margin-left: 5px; }
+.task .idle-pill { font-weight: 700; color: var(--raft-red-ink); margin-left: 4px; }
+.task.more { background: var(--raft-muted-fill); color: var(--raft-ink-soft); }
+
+.foot {
+  color: var(--raft-ink-muted);
+  font-size: 10.5px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 7px;
+  border-top: 1px dashed var(--raft-seam);
+  font-family: var(--font-mono);
+}
+
+/* Full Quota Page (dedicated detailed cards + full cascade topology) */
+.cascade-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 13px;
+  background: var(--raft-paper);
+  border: 1px solid var(--raft-seam);
+  border-radius: var(--raft-r-control);
+  margin-bottom: 12px;
+}
+.raft-route-arrow { color: var(--raft-ink-muted); font-family: var(--font-mono); font-size: 11px; font-weight: 700; }
+.exhausted { text-decoration: line-through; opacity: 0.72; }
+
+.quota-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.qcard {
+  background: var(--raft-canvas);
+  border: 1px solid var(--raft-seam);
+  border-radius: var(--raft-r-card);
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.qcard.warn { background: var(--raft-orange-soft); border-color: var(--raft-line); }
+.qcard.switched { background: var(--raft-coral-soft); border-color: var(--raft-line); }
+.qhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.qtitle { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+.qactions { display: flex; gap: 5px; align-items: center; font-family: var(--font-mono); font-size: 11px; color: var(--raft-ink-muted); }
+.qlink {
+  color: var(--raft-ink);
+  font-size: 11px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  background: var(--raft-paper);
+  border: 1px solid var(--raft-seam);
+  padding: 2px 6px;
+  border-radius: var(--raft-r-sticker);
+}
+.qlink:hover { background: var(--raft-yellow); color: #141111; border-color: #141111; }
+.qlink.err { background: var(--raft-coral); color: #141111; border-color: #141111; }
+.qrows { display: flex; flex-direction: column; gap: 10px; }
+.qrow { display: flex; flex-direction: column; gap: 5px; }
+.qrow + .qrow { padding-top: 9px; border-top: 1px dashed var(--raft-seam); }
+.qrow-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.qrow-name { font-size: 12px; font-weight: 600; color: var(--raft-ink-soft); display: flex; align-items: center; gap: 6px; }
+.qcal { font-family: var(--font-mono); font-size: 10px; color: var(--raft-ink-muted); background: var(--raft-muted-fill); border: 1px solid var(--raft-hairline); cursor: pointer; padding: 1px 5px; border-radius: 3px; font-weight: 700; }
+.qcal:hover { background: var(--raft-yellow); color: #141111; border-color: #141111; }
+.qrow-rem { font-family: var(--font-mono); font-size: 13.5px; font-weight: 700; color: var(--raft-green-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qrow-rem.warn { color: var(--raft-amber-ink); }
+.qrow-rem.bad { color: var(--raft-red-ink); }
+.qrow-rem.muted { color: var(--raft-ink); font-size: 12.5px; }
+.qbar-wrap { position: relative; height: 8px; border-radius: 4px; background: var(--raft-muted-fill); border: 1px solid var(--raft-seam); overflow: visible; }
+.qbar-fill { height: 100%; border-radius: 3px; background: var(--raft-lime); transition: width 0.3s; }
+.qbar-fill.warn { background: var(--raft-orange); }
+.qbar-fill.bad { background: var(--raft-coral); }
+.qbar-fill.neutral { background: var(--raft-lavender); }
+.qbar-mark { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #141111; border-radius: 1px; }
+html.dark .qbar-mark { background: var(--raft-yellow); }
+.qrow-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: var(--raft-ink-muted); font-variant-numeric: tabular-nums; }
+.qrow-foot b { color: var(--raft-ink); font-weight: 700; font-family: var(--font-mono); }
+.qdetail { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* History Rows — Flat crisp hairline table rows (zero heavy shadows) */
+.finished {
+  display: flex;
+  flex-direction: column;
+  background: var(--raft-canvas);
+  border: 1px solid var(--raft-seam);
+  border-radius: var(--raft-r-card);
+  overflow: hidden;
+}
+.frow {
+  display: grid;
+  grid-template-columns: minmax(170px, 1.5fr) minmax(90px, 0.8fr) auto auto auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 13px;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--raft-hairline);
+  cursor: pointer;
+  transition: background-color 110ms ease;
+}
+.frow:last-child { border-bottom: none; }
+.frow:hover { background: var(--raft-yellow-soft); }
+.frow.selected { background: var(--raft-cyan-soft); }
+.fname { font-weight: 650; color: var(--raft-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fbar .bar { margin: 0; height: 6px; border-color: var(--raft-seam); }
+.fnum { font-family: var(--font-mono); font-size: 11px; color: var(--raft-ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ftime { font-family: var(--font-mono); font-size: 11px; color: var(--raft-ink-muted); white-space: nowrap; }
+
+.empty {
+  color: var(--raft-ink-muted);
+  padding: 28px 20px;
+  text-align: center;
+  background: var(--raft-paper);
+  border: 1px dashed var(--raft-seam);
+  border-radius: var(--raft-r-card);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* Draggable Drawer Resizer Handle */
+.raft-resizer {
+  display: none;
+  background: var(--raft-muted-fill);
+  border-left: 1px solid var(--raft-seam);
+  cursor: col-resize;
+  position: relative;
+  transition: background-color 120ms ease;
+}
+.raft-resizer:hover, body.is-resizing .raft-resizer { background: var(--raft-yellow); }
+.raft-shell.drawer-open .raft-resizer { display: block; }
+
+/* Right Slide-out Inspector Drawer (Flex Full-Height Log Viewport) */
+.raft-drawer {
+  display: none;
+  flex-direction: column;
+  background: var(--raft-paper);
+  border-left: 1px solid var(--raft-seam);
+  min-width: 0;
+  overflow: hidden;
+}
+.raft-shell.drawer-open .raft-drawer { display: flex; }
+.raft-drawer-head {
+  height: 52px;
+  flex-shrink: 0;
+  padding: 0 14px;
+  background: var(--raft-canvas);
+  border-bottom: 1.5px solid var(--raft-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.raft-drawer-title { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.raft-drawer-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+.d-box {
+  background: var(--raft-canvas);
+  border: 1px solid var(--raft-seam);
+  border-radius: var(--raft-r-control);
+  padding: 9px 11px;
+  flex-shrink: 0;
+}
+.d-box.log-grow {
+  flex: 1 1 0;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.d-box-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-bottom: 7px; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+.d-task-list { display: flex; flex-direction: column; gap: 4px; max-height: 230px; overflow-y: auto; }
+.d-task-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 7px;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: var(--raft-r-chip);
+  border: 1px solid var(--raft-hairline);
+  background: var(--raft-paper);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.d-task-row:hover { border-color: var(--raft-line); background: var(--raft-yellow-soft); }
+.d-task-row.active { border-color: var(--raft-line); background: var(--raft-cyan-soft); font-weight: 700; }
+.d-st-dot { width: 7.5px; height: 7.5px; border-radius: 50%; border: 1px solid #141111; flex-shrink: 0; }
+.d-st-dot.ok { background: var(--raft-lime); }
+.d-st-dot.run { background: var(--raft-cyan); animation: raftPulse 1.4s infinite; }
+.d-st-dot.fail { background: var(--raft-coral); }
+.d-st-dot.skip { background: var(--raft-muted-fill); }
+.d-tid { font-family: var(--font-mono); font-size: 11px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-terr { font-size: 10.5px; color: var(--raft-red-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+.d-tmeta { font-family: var(--font-mono); font-size: 10.5px; color: var(--raft-ink-muted); white-space: nowrap; }
+
+/* blogv2 Code-block style log viewer filling remaining drawer height */
+.d-log {
+  flex: 1 1 0;
+  min-height: 0;
+  background: var(--raft-paper);
+  color: var(--raft-ink);
+  border: 1px solid var(--raft-seam);
+  border-left: 4px solid var(--raft-yellow);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.52;
+  padding: 9px 11px;
+  border-radius: var(--raft-r-chip);
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.d-log-controls { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+
+/* Modals (2nd allowed hard-shadow layer) */
+.modal-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 17, 17, 0.48);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+.modal {
+  background: var(--raft-canvas);
+  border: 1.5px solid var(--raft-line);
+  border-radius: var(--raft-r-shell);
+  padding: 18px 20px;
+  width: min(468px, 92vw);
+  box-shadow: var(--raft-shadow-lg);
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.modal h3 { font-size: 15px; font-weight: 700; }
+.modal-close { background: var(--raft-paper); border: 1px solid var(--raft-seam); color: var(--raft-ink); font-size: 16px; font-weight: 700; cursor: pointer; padding: 1px 8px; border-radius: var(--raft-r-chip); }
+.modal-close:hover { background: var(--raft-yellow); color: #141111; border-color: #141111; }
+.modal-desc { font-size: 12px; color: var(--raft-ink-soft); margin-bottom: 12px; padding: 8px 10px; background: var(--raft-paper); border: 1px solid var(--raft-seam); border-left: 4px solid var(--raft-yellow); border-radius: var(--raft-r-control); line-height: 1.5; }
+.mfield { margin-bottom: 10px; }
+.mfield label { display: block; font-size: 12px; font-weight: 700; color: var(--raft-ink-soft); margin-bottom: 4px; }
+.mfield input, .mfield textarea {
+  width: 100%;
+  background: var(--raft-paper);
+  border: 1px solid var(--raft-seam);
+  border-radius: var(--raft-r-chip);
+  padding: 7px 10px;
+  color: var(--raft-ink);
+  font-size: 13px;
+  font-family: var(--font-mono);
+}
+.mfield textarea { min-height: 105px; font-size: 11.5px; resize: vertical; }
+.mfield input:focus, .mfield textarea:focus { outline: none; border-color: var(--raft-line); background: var(--raft-yellow-soft); }
+.mfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+/* Toast */
+.raft-toast {
+  position: fixed;
+  bottom: 20px;
+  right: 22px;
+  background: var(--raft-yellow);
+  color: #141111;
+  border: 1.5px solid #141111;
+  box-shadow: var(--raft-shadow-md);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 13px;
+  border-radius: var(--raft-r-control);
+  z-index: 120;
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 0.16s, transform 0.16s;
+}
+.raft-toast.show { opacity: 1; transform: translateY(0); }
+
+@media (max-width: 1220px) {
+  .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .overview-split { grid-template-columns: 1fr; }
+  .raft-shell.drawer-open { grid-template-columns: 216px minmax(0, 1fr); }
+  .raft-shell.drawer-open .raft-resizer { display: none; }
+  .raft-shell.drawer-open .raft-drawer {
+    position: fixed;
+    top: 0; right: 0; bottom: 0;
+    width: min(var(--drawer-w, 540px), 94vw);
+    z-index: 80;
+    box-shadow: var(--raft-shadow-lg);
+  }
+}
+@media (max-width: 780px) {
+  .raft-shell { grid-template-columns: 1fr; }
+  .raft-rail { display: none; }
+  .raft-mobile-nav { display: flex; }
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pool-grid { grid-template-columns: 1fr; }
+  .raft-route-pill { display: none; }
+  .frow { grid-template-columns: 1fr auto auto; }
+  .fbar, .ftime { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="raft-shell" id="shell">
+  <!-- Left Paper Rail -->
+  <aside class="raft-rail">
+    <div class="raft-brand">
+      <div class="raft-brand-left">
+        <div class="raft-logo">AP</div>
+        <span class="raft-brand-title">Agent Pool</span>
+        <span class="raft-sticker yellow">v3.2</span>
+      </div>
+      <span class="raft-dot pulse" id="liveDot" title="监控连接状态"></span>
+    </div>
+
+    <div class="raft-rail-scroll">
+      <div class="raft-rail-sec">Workspace</div>
+      <button type="button" class="raft-nav-item active" data-view="overview" onclick="setView('overview')">
+        <span class="raft-nav-label">
+          <svg class="raft-nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
+          总览 Overview
+        </span>
+      </button>
+      <button type="button" class="raft-nav-item" data-view="live" onclick="setView('live')">
+        <span class="raft-nav-label">
+          <svg class="raft-nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="5.5"/><path d="M6.7 5.7 10.5 8l-3.8 2.3V5.7Z" fill="currentColor" stroke="none"/></svg>
+          运行中的池
+        </span>
+        <span class="raft-sticker lime" id="navLiveCnt">0</span>
+      </button>
+      <button type="button" class="raft-nav-item" data-view="quotas" onclick="setView('quotas')">
+        <span class="raft-nav-label">
+          <svg class="raft-nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 11.5 6 8l2.5 2.5L13.5 5"/><path d="M10.5 5h3v3"/></svg>
+          配额与路由
+        </span>
+        <span class="raft-sticker yellow" id="navFreePct">—</span>
+      </button>
+      <button type="button" class="raft-nav-item" data-view="history" onclick="setView('history')">
+        <span class="raft-nav-label">
+          <svg class="raft-nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2.2 1.3"/></svg>
+          历史记录
+        </span>
+        <span class="raft-sticker muted" id="navFinCnt">0</span>
+      </button>
+
+      <div class="raft-rail-sec">Active Pools <span id="railLiveHint"></span></div>
+      <div id="railPools"></div>
+    </div>
+
+    <div class="raft-rail-foot">
+      <div class="raft-host-box" id="hostBox">
+        <div class="raft-host-top"><span>宿主机 / Host</span><span id="hostWorkers" style="font-family:var(--font-mono);font-size:10px;color:var(--raft-ink-muted)">—</span></div>
+        <div class="raft-host-grid">
+          <div>Load <b id="hostLoad">—</b></div>
+          <div>Mem <b id="hostMem">—</b></div>
+        </div>
+        <div class="raft-host-bar"><div class="raft-host-fill" id="hostBar" style="width:0%"></div></div>
+      </div>
+      <div class="raft-rail-actions">
+        <button type="button" class="raft-btn primary sm" style="flex:1" id="syncAllBtn" onclick="syncProvider('all', this)">同步全部额度</button>
+        <button type="button" class="raft-btn sm" id="themeBtn" onclick="toggleTheme()" title="切换纸张亮色 / 炭黑绘图板深色">🌙</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Center Workspace -->
+  <div class="raft-main">
+    <!-- Narrow-screen fallback nav bar -->
+    <div class="raft-mobile-nav">
+      <div class="raft-mobile-tabs">
+        <button type="button" class="raft-btn sm active" data-mview="overview" onclick="setView('overview')">总览</button>
+        <button type="button" class="raft-btn sm" data-mview="live" onclick="setView('live')">运行池</button>
+        <button type="button" class="raft-btn sm" data-mview="quotas" onclick="setView('quotas')">配额</button>
+        <button type="button" class="raft-btn sm" data-mview="history" onclick="setView('history')">历史</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
+        <span class="raft-sticker muted" id="mobileHostPill">—</span>
+        <button type="button" class="raft-btn sm" id="mobileThemeBtn" onclick="toggleTheme()">🌙</button>
+      </div>
+    </div>
+
+    <header class="raft-topbar">
+      <div class="raft-topbar-left">
+        <h1 class="raft-page-title" id="pageTitle">总览 Overview</h1>
+        <button type="button" class="raft-route-pill" id="routePill" onclick="setView('quotas')" title="点击查看完整 6 级路由与额度校准">—</button>
+      </div>
+      <div class="raft-topbar-right">
+        <input class="raft-search" id="searchInput" type="search" placeholder="筛选池 / 任务 (/)" oninput="onSearchInput()">
+        <button type="button" class="raft-btn sm" id="pauseBtn" onclick="togglePause()">暂停</button>
+        <button type="button" class="raft-btn sm" onclick="tick(true)" title="立即刷新">↻</button>
+        <span class="raft-clock" id="updated">—</span>
+        <span class="raft-sticker yellow" id="cd" style="min-width:32px;justify-content:center">5s</span>
+      </div>
+    </header>
+
+    <div class="raft-content">
+      <div class="raft-content-inner">
+        <div id="banner" class="raft-banner hidden"></div>
+
+        <!-- 1. Compact KPI Strip -->
+        <section id="secStats" class="kpi-grid"></section>
+
+        <!-- 2. ABOVE THE FOLD: Live Pools FIRST! -->
+        <div id="wrapLive">
+          <div class="sec-head" style="margin-top:4px">
+            <div class="sec-title">运行中的池 <span class="raft-sticker lime-solid" id="liveSectionCnt">0</span></div>
+            <span style="font-size:11px;color:var(--raft-ink-muted);font-family:var(--font-mono)">点击池或任务胶囊 → 右侧检查器与实时日志</span>
+          </div>
+          <section id="live" class="pool-grid"></section>
+        </div>
+
+        <!-- 3. Split Telemetry Row (Overview): 15m Sparkline + Compact Quota Strip -->
+        <section id="secOverviewSplit" class="overview-split">
+          <div class="panel-box" id="secSpark"></div>
+          <div class="panel-box" id="secCompactQuotas"></div>
+        </section>
+
+        <!-- 4. Full Quotas View (shown when user switches to '配额与路由') -->
+        <div id="wrapQuotas" class="hidden">
+          <div class="sec-head">
+            <div class="sec-title">级联路由拓扑与全量额度管理 <span class="raft-sticker yellow-solid">90% AUTO-SWITCH</span></div>
+            <button type="button" class="raft-btn sm primary" onclick="syncProvider('all', this)">↻ 立即同步全部</button>
+          </div>
+          <div class="cascade-banner" id="cascadeFull"></div>
+          <section id="quotas" class="quota-grid"></section>
+        </div>
+
+        <!-- 5. History Table -->
+        <div id="wrapHistory">
+          <div class="sec-head">
+            <div class="sec-title">历史记录 <span class="raft-sticker muted" id="histSectionCnt">0</span></div>
+            <div class="sec-tabs" id="histFilterTabs">
+              <button type="button" class="sec-tab active" data-hf="all" onclick="setHistFilter('all')">全部</button>
+              <button type="button" class="sec-tab" data-hf="ok" onclick="setHistFilter('ok')">全成功</button>
+              <button type="button" class="sec-tab" data-hf="fail" onclick="setHistFilter('fail')">含失败</button>
+              <button type="button" class="sec-tab" data-hf="stale" onclick="setHistFilter('stale')">异常中断</button>
+            </div>
+          </div>
+          <section id="finished" class="finished"></section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Draggable Resizer Handle -->
+  <div class="raft-resizer" id="drawerResizer" title="拖动调整抽屉宽度"></div>
+
+  <!-- Right Slide-out Inspector Drawer -->
+  <aside class="raft-drawer" id="drawer">
+    <div class="raft-drawer-head">
+      <div style="min-width:0;display:flex;align-items:center;gap:8px">
+        <span class="raft-drawer-title" id="drawerTitle">池详情</span>
+        <span class="raft-sticker" id="drawerBadge"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:5px">
+        <button type="button" class="raft-btn sm" onclick="refreshDrawer()" title="刷新详情">↻</button>
+        <button type="button" class="raft-btn sm" onclick="closeDrawer()" title="关闭 (Esc)">✕</button>
+      </div>
+    </div>
+    <div class="raft-drawer-body" id="drawerBody"></div>
+  </aside>
+</div>
+
+<!-- Quota Calibration Modal -->
+<div id="calModal" class="modal-bg hidden" onclick="if(event.target===this)closeCal()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="calTitle">
+    <div class="modal-head">
+      <h3 id="calTitle">校准 Provider 配额</h3>
+      <button type="button" class="modal-close" aria-label="关闭" onclick="closeCal()">×</button>
+    </div>
+    <div class="modal-desc" id="calDesc"></div>
+    <div class="mfield"><label id="calPctLabel">已用百分比 %（0-100；留空不改）</label><input id="calUsedPct" type="number" step="0.1" min="0" max="100" placeholder="例如 35.5"></div>
+    <div class="mfield"><label id="calRemPctLabel">剩余百分比 %（0-100，与上项二选一）</label><input id="calRemPct" type="number" step="0.1" min="0" max="100" placeholder="例如 64.5"></div>
+    <div class="mfield"><label id="calUsedLabel">已用绝对值（留空不改）</label><input id="calUsed" type="number" step="any" min="0" placeholder="例如 12000"></div>
+    <div class="mfield"><label id="calLimitLabel">周期上限（0 表示不限，留空不改）</label><input id="calLimit" type="number" step="any" min="0" placeholder="例如 50000"></div>
+    <div class="mfield"><label>自动切换阈值 %（默认 90%，0 关闭自动切换）</label><input id="calSwitch" type="number" step="1" min="0" max="100" placeholder="90"></div>
+    <div class="mfoot"><button type="button" class="raft-btn" onclick="closeCal()">取消</button><button type="button" class="raft-btn primary" onclick="saveCal()">保存校准</button></div>
+  </div>
+</div>
+
+<div class="raft-toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const REFRESH = 5000;
+let nextAt = Date.now() + REFRESH;
+let paused = false;
+let currentView = 'overview';
+let histFilter = 'all';
+let searchQuery = '';
+let lastData = null;
+let selectedReport = null;
+let selectedTaskId = null;
+let drawerTaskFilter = 'all';
+let drawerDetail = null;
+let lastLogRaw = '';
+let logErrorsOnly = false;
+let logExpanded = false;
+let logFollow = true;
+let _calProvider = null;
+let _quotaProviders = {};
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtNum = n => n == null ? '—' : Number(n).toLocaleString('en-US');
+function fmtCompact(n) {
+  if (n == null || isNaN(n)) return '0';
+  n = Number(n);
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+  return String(Math.round(n));
+}
+function fmtDur(s) {
+  if (s == null || isNaN(s)) return '—';
+  s = Math.max(0, Math.round(s));
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  if (h) return h + 'h ' + String(m).padStart(2, '0') + 'm';
+  if (m) return m + 'm ' + String(x).padStart(2, '0') + 's';
+  return x + 's';
+}
+function fmtClock(ts) { return ts ? new Date(ts * 1000).toLocaleTimeString('zh-CN', { hour12: false }) : '—'; }
+function fmtHHMM(ts) {
+  if (!ts) return '';
+  const d = new Date(ts * 1000);
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+function trimPath(p, maxLen = 72) { return (!p || p.length <= maxLen) ? (p || '') : ('…' + p.slice(-(maxLen - 1))); }
+function shortModel(m) {
+  const s = String(m || '');
+  if (s.includes('claude-sonnet')) return 'sonnet-4';
+  if (s.includes('gpt-4.1')) return 'gpt-4.1';
+  if (s.includes('qwen-max')) return 'qwen-max';
+  if (s.includes('deepseek')) return 'deepseek';
+  const parts = s.split('/');
+  return parts[parts.length - 1].slice(0, 10);
+}
+function showToast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._tm);
+  showToast._tm = setTimeout(() => t.classList.remove('show'), 2200);
+}
+async function copyText(txt, label = '已复制') {
+  try {
+    await navigator.clipboard.writeText(txt);
+    showToast(label);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    showToast(label);
+  }
+}
+
+/* Theme (blogv2 Light Paper default + Warm Charcoal .dark) */
+function initTheme() {
+  const saved = localStorage.getItem('ap_blogv2_theme') || 'light';
+  document.documentElement.classList.toggle('dark', saved === 'dark');
+  const icon = saved === 'dark' ? '☀️' : '🌙';
+  $('#themeBtn').textContent = icon;
+  $('#mobileThemeBtn').textContent = icon;
+}
+function toggleTheme() {
+  const isDark = document.documentElement.classList.toggle('dark');
+  localStorage.setItem('ap_blogv2_theme', isDark ? 'dark' : 'light');
+  const icon = isDark ? '☀️' : '🌙';
+  $('#themeBtn').textContent = icon;
+  $('#mobileThemeBtn').textContent = icon;
+}
+initTheme();
+
+/* Draggable Drawer Resizer (420px..840px, persisted in localStorage) */
+(function initDrawerResizer() {
+  const savedW = Number(localStorage.getItem('ap_drawer_w'));
+  if (savedW >= 420 && savedW <= 840) {
+    document.documentElement.style.setProperty('--drawer-w', savedW + 'px');
+  }
+  const handle = $('#drawerResizer');
+  if (!handle) return;
+  handle.addEventListener('mousedown', e => {
+    e.preventDefault();
+    document.body.classList.add('is-resizing');
+    const onMove = ev => {
+      const next = Math.max(420, Math.min(840, window.innerWidth - ev.clientX));
+      document.documentElement.style.setProperty('--drawer-w', next + 'px');
+    };
+    const onUp = () => {
+      document.body.classList.remove('is-resizing');
+      const cur = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--drawer-w'), 10);
+      if (cur >= 420 && cur <= 840) localStorage.setItem('ap_drawer_w', String(cur));
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  });
+})();
+
+const VIEW_TITLES = {
+  overview: '总览 Overview',
+  live: '运行中的池 Live Pools',
+  quotas: '配额与级联路由 Quotas',
+  history: '历史记录 History',
+};
+function setView(v) {
+  currentView = v;
+  $$('.raft-nav-item[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  $$('[data-mview]').forEach(b => b.classList.toggle('active', b.dataset.mview === v));
+  $('#pageTitle').textContent = VIEW_TITLES[v] || v;
+  $('#secStats').classList.toggle('hidden', v !== 'overview');
+  $('#secOverviewSplit').classList.toggle('hidden', v !== 'overview');
+  $('#wrapLive').classList.toggle('hidden', v !== 'overview' && v !== 'live');
+  $('#wrapQuotas').classList.toggle('hidden', v !== 'quotas');
+  $('#wrapHistory').classList.toggle('hidden', v !== 'overview' && v !== 'history');
+}
+function setHistFilter(f) {
+  histFilter = f;
+  $$('#histFilterTabs .sec-tab').forEach(b => b.classList.toggle('active', b.dataset.hf === f));
+  if (lastData) renderPools(lastData);
+}
+function onSearchInput() {
+  searchQuery = ($('#searchInput').value || '').trim().toLowerCase();
+  if (lastData) renderPools(lastData);
+}
+function togglePause() {
+  paused = !paused;
+  $('#pauseBtn').textContent = paused ? '恢复' : '暂停';
+  $('#pauseBtn').classList.toggle('active', paused);
+  if (!paused) tick(true);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (_calProvider != null) closeCal();
+
+    else if (selectedReport) closeDrawer();
+  } else if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+    e.preventDefault();
+    $('#searchInput').focus();
+  }
+});
+
+function renderHost(h) {
+  if (!h) return;
+  const loadPct = Math.min(100, Math.round(h.load_pct || 0));
+  $('#hostLoad').textContent = `${h.load1.toFixed(1)}/${h.cpu_count}c`;
+  $('#hostMem').textContent = `${h.mem_used_gb.toFixed(0)}/${h.mem_total_gb.toFixed(0)}G`;
+  $('#mobileHostPill').textContent = `Load ${h.load1.toFixed(1)}`;
+  const wp = h.worker_procs || {};
+  $('#hostWorkers').textContent = `kimi:${wp.kimi || 0} qoder:${wp.qoder || 0}`;
+  const bar = $('#hostBar');
+  bar.style.width = loadPct + '%';
+  bar.className = 'raft-host-fill' + (loadPct >= 75 ? ' bad' : (loadPct >= 45 ? ' warn' : ''));
+}
+
+const ROUTE_ORDER = [
+  ['openai', '#1 openai', 'OpenAI'],
+  ['anthropic', '#2 anthropic', 'Anthropic'],
+  ['qoder', '#3 qoder', 'Qoder 月度'],
+  ['qwen', '#4 qwen', 'Qwen 兜底'],
+];
+
+function renderRouteIndicators(q) {
+  const pill = $('#routePill');
+  const full = $('#cascadeFull');
+  if (!q || !q.providers) {
+    pill.textContent = '路由未初始化';
+    full.innerHTML = '';
+    return;
+  }
+  const P = q.providers;
+  const healthy = [];
+  let freeSum = 0;
+  const fullParts = [];
+  let firstPicked = false;
+
+  for (const [key, shortLabel] of ROUTE_ORDER) {
+    const p = P[key];
+    if (!p) continue;
+    const rem = p.remaining_pct;
+    const exhausted = Boolean(p.threshold_reached || (rem != null && rem <= 0));
+    if ((key === 'openai' || key === 'anthropic') && rem != null && !exhausted) freeSum += rem;
+    if (!exhausted) healthy.push({ key, shortLabel, rem });
+    let cls = 'muted';
+    if (exhausted) cls = 'coral exhausted';
+    else if (!firstPicked) { cls = 'lime-solid'; firstPicked = true; }
+    else if (key === 'openai' || key === 'anthropic') cls = 'yellow';
+    const remTxt = rem != null ? ` ${rem.toFixed(0)}%` : '';
+    fullParts.push(`<span class="raft-sticker ${cls}" title="${esc(key)}">${esc(shortLabel)}${remTxt}</span>`);
+  }
+
+  $('#navFreePct').textContent = freeSum > 0 ? `${Math.round(freeSum)}%` : '0%';
+  full.innerHTML = `<span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--raft-ink-muted);margin-right:4px">CASCADE:</span>` + fullParts.join('<span class="raft-route-arrow">→</span>');
+
+  if (healthy.length >= 2) {
+    const h0 = healthy[0], h1 = healthy[1];
+    pill.innerHTML = `主路由 <b>${esc(h0.shortLabel)}${h0.rem != null ? ' ' + h0.rem.toFixed(0) + '%' : ''}</b> · 下一跳 ${esc(h1.shortLabel)}${h1.rem != null ? ' ' + h1.rem.toFixed(0) + '%' : ''} · 主通道 ${Math.round(freeSum)}%`;
+  } else if (healthy.length === 1) {
+    const h0 = healthy[0];
+    pill.innerHTML = `主路由 <b>${esc(h0.shortLabel)}${h0.rem != null ? ' ' + h0.rem.toFixed(0) + '%' : ''}</b>`;
+  } else {
+    pill.innerHTML = `<span style="color:var(--raft-red-ink);font-weight:700">所有路由均已触发阈值</span>`;
+  }
+}
+
+function kpiCard(label, value, sub, valCls, barTone) {
+  return `<div class="kpi ${barTone || ''}"><div class="kpi-label">${label}</div><div class="kpi-val ${valCls || ''}">${value}</div><div class="kpi-sub" title="${esc(sub || '')}">${sub || ''}</div></div>`;
+}
+function renderStats(t) {
+  const pct = t.total ? Math.round(t.done / t.total * 100) : 0;
+  const okRun = Math.max(0, (t.ok || 0) - (t.skipped || 0));
+  const provStr = Object.entries(t.by_provider_in_flight || {}).map(([k, v]) => `${k} ${v}`).join(' · ') || '无活跃通道';
+  const tokVal = t.input_tokens ? fmtCompact(t.input_tokens) + ' <span class="of">in</span>' : '—';
+  const tokSub = t.input_tokens
+    ? `${fmtCompact(t.output_tokens)} out${t.cache_hit_pct != null ? ' · cache ' + t.cache_hit_pct + '%' : ''}${t.tool_calls ? ' · ' + fmtCompact(t.tool_calls) + ' tools' : ''}`
+    : (t.tool_calls ? fmtCompact(t.tool_calls) + ' tools' : '等待采样');
+  const r429 = t.retries_429 || 0;
+  const rErr = (t.retries_5xx || 0) + (t.retries_net || 0);
+  $('#secStats').innerHTML =
+    kpiCard('Live Pools', fmtNum(t.pools_live), fmtNum(t.pools_finished) + ' 个历史记录', t.pools_live ? 'green' : '', 'tone-lime') +
+    kpiCard('Progress', fmtNum(t.done) + ' <span class="of">/ ' + fmtNum(t.total) + '</span>', `${pct}% · 实跑 ${fmtNum(okRun)} + 跳过 ${fmtNum(t.skipped)}`, '', '') +
+    kpiCard('In-Flight', fmtNum(t.in_flight_count), provStr, t.in_flight_count ? 'blue' : '', 'tone-cyan') +
+    kpiCard('Throughput', t.rate_per_min ? t.rate_per_min.toFixed(1) + ' <span class="of">/min</span>' : '—', `排队 ${fmtNum(t.pending)} · 失败 ${fmtNum(t.fail)}`, t.fail ? 'red' : (t.rate_per_min ? 'green' : ''), t.fail ? 'tone-coral' : 'tone-lime') +
+    kpiCard('Tokens', tokVal, tokSub, '', 'tone-lavender') +
+    kpiCard('Proxy 429', fmtCompact(r429), rErr ? `5xx/net ${fmtCompact(rErr)}` : '5xx=0 · net=0', rErr ? 'amber' : '', rErr ? 'tone-orange' : 'tone-lavender');
+}
+
+function renderSparkline(series, t, host) {
+  const pts = series || [];
+  const w = 520, h = 74, pad = 5;
+  let svgInner = `<line x1="0" y1="${h - 1}" x2="${w}" y2="${h - 1}" stroke="var(--raft-hairline)" stroke-width="1"/>`;
+  if (pts.length >= 2) {
+    const maxRate = Math.max(1, ...pts.map(p => p.rate || 0));
+    const maxInf = Math.max(1, ...pts.map(p => p.in_flight || 0));
+    const xAt = i => pad + (w - 2 * pad) * (i / (pts.length - 1));
+    const ratePts = pts.map((p, i) => `${xAt(i).toFixed(1)},${(h - pad - (h - 2 * pad) * ((p.rate || 0) / maxRate)).toFixed(1)}`).join(' ');
+    const infPts = pts.map((p, i) => `${xAt(i).toFixed(1)},${(h - pad - (h - 2 * pad) * ((p.in_flight || 0) / maxInf)).toFixed(1)}`).join(' ');
+    const areaPts = `${xAt(0).toFixed(1)},${h - pad} ${ratePts} ${xAt(pts.length - 1).toFixed(1)},${h - pad}`;
+    svgInner += `
+      <polygon points="${areaPts}" fill="var(--raft-lime)" opacity="0.26"/>
+      <polyline points="${infPts}" fill="none" stroke="var(--raft-cyan)" stroke-width="1.8" stroke-dasharray="4 3"/>
+      <polyline points="${ratePts}" fill="none" stroke="var(--raft-ink)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    `;
+  } else {
+    svgInner += `<text x="50%" y="54%" text-anchor="middle" fill="var(--raft-ink-muted)" font-size="11" font-family="var(--font-mono)">SAMPLING · 每 5s 记录吞吐速率与在跑并发</text>`;
+  }
+  const peakRate = pts.length ? Math.max(...pts.map(p => p.rate || 0)) : 0;
+  const peakInf = pts.length ? Math.max(...pts.map(p => p.in_flight || 0)) : 0;
+  $('#secSpark').innerHTML = `
+    <div class="panel-head">
+      <span class="panel-title">15 分钟吞吐 & 并发趋势</span>
+      <span class="spark-legend">
+        <span><i class="spark-dot" style="background:var(--raft-lime)"></i>${t.rate_per_min ? t.rate_per_min.toFixed(1) + '/min' : '0/min'}</span>
+        <span><i class="spark-dot" style="background:var(--raft-cyan)"></i>${fmtNum(t.in_flight_count)} run</span>
+      </span>
+    </div>
+    <svg class="spark-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${svgInner}</svg>
+    <div class="spark-metrics">
+      <span>峰值速率 <b>${peakRate.toFixed(1)}/m</b></span>
+      <span>峰值并发 <b>${fmtNum(peakInf)}</b></span>
+      <span>Host Load <b>${host ? host.load1.toFixed(1) + '/' + host.load5.toFixed(1) : '—'}</b></span>
+      <span>Cache <b>${t.cache_hit_pct != null ? t.cache_hit_pct + '%' : '—'}</b></span>
+    </div>`;
+}
+
+function renderCompactQuotas(q) {
+  const el = $('#secCompactQuotas');
+  if (!q || !q.providers) { el.innerHTML = '<div class="empty">无配额数据</div>'; return; }
+  const P = q.providers;
+  const rows = [];
+  for (const [key, , label] of ROUTE_ORDER) {
+    const p = P[key];
+    if (!p) continue;
+    const rem = p.remaining_pct;
+    const sw = p.switch_pct || 90;
+    const swRem = Math.max(0, 100 - sw);
+    let w = 0, tone = '', pctTxt = '—';
+    if (rem != null) {
+      w = Math.min(100, Math.max(0, rem));
+      tone = p.threshold_reached || rem <= swRem ? 'bad' : (rem <= swRem + 20 ? 'warn' : '');
+      pctTxt = rem >= 99.95 ? '100%' : rem.toFixed(1) + '%';
+    } else {
+      w = p.effective_used > 0 ? 100 : 0;
+      tone = 'neutral';
+      pctTxt = p.effective_used > 0 ? fmtCompact(p.effective_used) : '未限';
+    }
+    const mark = (rem != null && sw > 0 && sw < 100) ? `<div class="qbar-mark" style="left:${swRem}%"></div>` : '';
+    rows.push(`<div class="cq-row" onclick="openCal('${esc(key)}')" title="点击校准 ${esc(key)}">
+      <span class="cq-name">${esc(label)}</span>
+      <div class="cq-bar"><div class="cq-fill ${tone}" style="width:${w.toFixed(1)}%"></div>${mark}</div>
+      <span class="cq-pct ${tone || (rem == null ? 'muted' : '')}">${pctTxt}</span>
+    </div>`);
+  }
+  el.innerHTML = `
+    <div class="panel-head">
+      <span class="panel-title">配额水位速览 <span class="raft-sticker yellow">90% 切换</span></span>
+      <div style="display:flex;gap:5px">
+        <button type="button" class="raft-btn sm" onclick="syncProvider('all', this)">↻ 同步</button>
+        <button type="button" class="raft-btn sm" onclick="setView('quotas')">完整管理 →</button>
+      </div>
+    </div>
+    <div class="cq-list">${rows.join('')}</div>`;
+}
+
+function progressBar(v) {
+  const total = v.total || 0;
+  if (!total) return '<div class="bar"><div class="seg" style="width:100%;background:var(--raft-muted-fill)"></div></div>';
+  const okRun = Math.max(0, (v.ok || 0) - (v.skipped || 0));
+  const seg = (n, cls) => n > 0 ? `<div class="seg ${cls}" style="width:${(n / total * 100).toFixed(2)}%"></div>` : '';
+  return `<div class="bar">${seg(okRun, 'ok')}${seg(v.skipped, 'skip')}${seg(v.fail, 'fail')}${seg(v.in_flight_count, 'run')}</div>`;
+}
+
+function poolCard(v) {
+  let badgeCls = 'muted', badgeTxt = v.status;
+  if (v.live) { badgeCls = 'lime-solid'; badgeTxt = 'LIVE'; }
+  else if (v.stale) { badgeCls = 'orange'; badgeTxt = 'STALE'; }
+  else if (v.status === 'aborted') { badgeCls = 'coral-solid'; badgeTxt = 'ABORTED'; }
+
+  const okRun = Math.max(0, (v.ok || 0) - (v.skipped || 0));
+  const pct = v.total ? Math.round((v.done || 0) / v.total * 100) : 0;
+
+  /* Compact aligned micro-table for buckets & active proxies */
+  const bRows = (v.bucket_details || []).map(b => {
+    const st = b.disabled
+      ? `<span class="raft-sticker coral">⛔ ${esc(b.disabled_reason || 'disabled')}</span>`
+      : (b.capped ? `<span class="raft-sticker orange">cap ${b.tasks_dispatched}/${b.max_tasks}</span>`
+      : (b.starved ? `<span class="raft-sticker orange">⚠ starved</span>`
+      : (b.in_flight > 0 ? `<span class="raft-sticker lime">active</span>` : `<span class="raft-sticker muted">idle</span>`)));
+    return `<tr>
+      <td>${esc(b.key)}</td>
+      <td class="num"><b>${b.in_flight}</b>/${b.limit}</td>
+      <td class="num">${b.ok}${b.fail ? ' / <span style="color:var(--raft-red-ink)">' + b.fail + 'f</span>' : ''}</td>
+      <td class="num">${st}</td>
+    </tr>`;
+  });
+  const activeProxies = (v.proxies || []).filter(p => p.requests > 0 || p.retries_total > 0);
+  const pChips = activeProxies.map(p => {
+    const cls = (p.retries_5xx || p.retries_net) ? 'orange' : 'lavender';
+    return `<span class="raft-sticker ${cls}">Proxy[${esc(p.provider)}] ${fmtCompact(p.requests)}req · 429×${fmtCompact(p.retries_429)} (${p.retry_ratio}x)${p.retries_5xx ? ' 5xx=' + p.retries_5xx : ''}${p.retries_net ? ' net=' + p.retries_net : ''}</span>`;
+  });
+  if (v.memory_injected_tasks > 0) pChips.push(`<span class="raft-sticker yellow">mem ${v.memory_injected_tasks} (${v.memory_injected_items}条)</span>`);
+  if (v.patches_count > 0) pChips.push(`<span class="raft-sticker lime">patches ${v.patches_count}</span>`);
+  for (const [k, n] of Object.entries(v.error_breakdown || {})) {
+    pChips.push(`<span class="raft-sticker coral">${esc(k)} × ${esc(n)}</span>`);
+  }
+
+  /* Anomaly-first task sorting: idle >= 60s first, then longest elapsed; show top 6 */
+  const sortedTasks = [...(v.in_flight || [])].sort((a, b) => {
+    const ai = Number(a.idle_s || 0) >= 60 ? 1 : 0;
+    const bi = Number(b.idle_s || 0) >= 60 ? 1 : 0;
+    if (ai !== bi) return bi - ai;
+    return Number(b.elapsed_s || 0) - Number(a.elapsed_s || 0);
+  });
+  const SHOW_MAX = 6;
+  const tasks = sortedTasks.slice(0, SHOW_MAX).map(t => {
+    const idle = Number(t.idle_s || 0);
+    const cls = idle >= 180 ? 'idle-bad' : (idle >= 60 ? 'idle-warn' : '');
+    const idleHtml = idle >= 60 ? `<span class="idle-pill">idle ${fmtDur(idle)}</span>` : '';
+    return `<span class="task ${cls}" onclick="event.stopPropagation();openDrawer('${esc(v.report)}','${esc(t.id)}')" title="点击查看实时日志 · ${esc(t.backend + '/' + t.model)} · att=${esc(t.attempt || 1)} · idle=${fmtDur(idle)}"><span class="mtag">${esc(shortModel(t.model))}</span>${esc(t.id)}<em>${fmtDur(t.elapsed_s)}</em>${idleHtml}</span>`;
+  }).join('');
+  const more = sortedTasks.length > SHOW_MAX ? `<span class="task more" onclick="event.stopPropagation();openDrawer('${esc(v.report)}')">+${sortedTasks.length - SHOW_MAX} 查看全部</span>` : '';
+
+  const meta = [
+    v.concurrency_requested != null ? `并发 ${v.concurrency_requested}${v.concurrency_final != null && v.concurrency_final !== v.concurrency_requested ? '→' + v.concurrency_final : ''}` : null,
+    v.wall_s != null ? `已跑 ${fmtDur(v.wall_s)}` : null,
+    v.live && v.eta_s != null ? `<span class="hi">ETA ${fmtDur(v.eta_s)}</span>` : null,
+    v.latency_p50_s ? `p50 ${fmtDur(v.latency_p50_s)} · p95 ${fmtDur(v.latency_p95_s)}` : null,
+    v.input_tokens ? `tok ${fmtCompact(v.input_tokens)}/${fmtCompact(v.output_tokens)}${v.cache_hit_pct != null ? ' (' + v.cache_hit_pct + '%c)' : ''}` : null,
+    v.tool_calls ? `${fmtCompact(v.tool_calls)} tools` : null,
+  ].filter(Boolean).map(x => `<span>${x}</span>`).join('<i>·</i>');
+
+  const sel = selectedReport === v.report ? 'selected' : '';
+  return `<article class="pcard ${sel}">
+    <div class="pcard-head">
+      <div class="pcard-title-wrap" onclick="openDrawer('${esc(v.report)}')">
+        <span class="raft-dot ${v.live ? 'pulse' : 'idle'}"></span>
+        <div class="pcard-title" title="${esc(v.label)}">${esc(v.label)}</div>
+      </div>
+      <div class="pcard-actions">
+        <button type="button" class="raft-btn sm cyan" onclick="openDrawer('${esc(v.report)}')">日志 / 明细</button>
+        <span class="raft-sticker ${badgeCls}">${esc(badgeTxt)}</span>
+      </div>
+    </div>
+    <div class="path" title="${esc(v.report)}">${esc(trimPath(v.report_short))}</div>
+    ${v.aborted_reason ? `<div class="abort-note">熔断中止：${esc(v.aborted_reason)}</div>` : ''}
+    <div class="stat-line">
+      <div class="stat-line-nums">
+        <span>进度 <b>${fmtNum(v.done)}/${fmtNum(v.total)}</b> (${pct}%)</span>
+        <span>成功 <b class="green">${fmtNum(okRun)}</b></span>
+        ${v.skipped ? `<span>跳过 <b>${fmtNum(v.skipped)}</b></span>` : ''}
+        <span>失败 <b class="${v.fail ? 'red' : ''}">${fmtNum(v.fail)}</b></span>
+        <span>在跑 <b class="${v.in_flight_count ? 'blue' : ''}">${fmtNum(v.in_flight_count)}</b></span>
+        <span>排队 <b>${fmtNum(v.pending)}</b></span>
+      </div>
+      <span class="stat-line-rate">${v.rate_per_min ? v.rate_per_min.toFixed(1) + '/min' : ''}</span>
+    </div>
+    ${progressBar(v)}
+    <div class="meta">${meta}</div>
+    ${bRows.length ? `<table class="micro-tbl"><thead><tr><th>Bucket</th><th class="num">Slots</th><th class="num">OK/Fail</th><th class="num">State</th></tr></thead><tbody>${bRows.join('')}</tbody></table>` : ''}
+    ${pChips.length ? `<div class="chips">${pChips.join('')}</div>` : ''}
+    ${tasks ? `<div class="tasks">${tasks}${more}</div>` : ''}
+    <div class="foot"><span>更新于 ${fmtClock(v.updated_at)}${v.pids && v.pids.length ? ' · pid ' + v.pids.join(', ') : ''}</span><span>${v.version ? 'agent-pool v' + esc(v.version) : ''}</span></div>
+  </article>`;
+}
+
+function finRow(v) {
+  const pct = v.total ? Math.round(v.done / v.total * 100) : 0;
+  const stTxt = v.fail ? fmtNum(v.fail) + ' FAIL' : (v.stale ? 'STALE' : 'DONE');
+  const stCls = v.fail ? 'coral' : (v.stale ? 'orange' : 'lime');
+  const sel = selectedReport === v.report ? 'selected' : '';
+  return `<div class="frow ${sel}" onclick="openDrawer('${esc(v.report)}')">
+    <span class="fname" title="${esc(v.report)}">${esc(v.label)}</span>
+    <span class="fbar">${progressBar(v)}</span>
+    <span class="fnum">${fmtNum(v.done)}/${fmtNum(v.total)} · ${pct}%${v.patches_count ? ' · ' + v.patches_count + 'p' : ''}</span>
+    <span class="raft-sticker ${stCls}">${stTxt}</span>
+    <span class="ftime">${fmtClock(v.updated_at)}</span>
+    <button type="button" class="raft-btn sm danger" title="从历史列表移除（不删磁盘报告）" onclick="event.stopPropagation();removePool('${esc(v.report)}')">移除</button>
+  </div>`;
+}
+
+function renderRailPools(live) {
+  $('#railLiveHint').textContent = live.length ? `${live.length} LIVE` : '';
+  if (!live.length) {
+    $('#railPools').innerHTML = '<div class="raft-rail-empty">当前无运行中的池</div>';
+    return;
+  }
+  $('#railPools').innerHTML = live.map(v => {
+    const pct = v.total ? Math.round(v.done / v.total * 100) : 0;
+    const sel = selectedReport === v.report ? 'selected' : '';
+    return `<div class="raft-rail-pool ${sel}" onclick="openDrawer('${esc(v.report)}')">
+      <div class="raft-rail-pool-top">
+        <span class="raft-rail-pool-name" title="${esc(v.label)}">${esc(v.label)}</span>
+        <span class="raft-sticker yellow">${pct}%</span>
+      </div>
+      <div class="raft-rail-mini-bar"><div class="raft-rail-mini-fill" style="width:${pct}%"></div></div>
+      <div class="raft-rail-pool-sub"><span>${fmtNum(v.done)}/${fmtNum(v.total)}</span><span>${v.in_flight_count} run${v.eta_s ? ' · ' + fmtDur(v.eta_s) : ''}</span></div>
+    </div>`;
+  }).join('');
+}
+
+function windowMeta(win, p) {
+  if (win === 'monthly') {
+    const exp = p && p.plan_expires_at ? `账期到期 ${p.plan_expires_at} 00:00 重置` : '次月 1 日 00:00 重置';
+    return { tag: '每月额度', adj: '本月', limitName: '每月上限', reset: exp };
+  }
+  return { tag: '每日额度', adj: '今日', limitName: '每日上限', reset: '次日 00:00 重置' };
+}
+function fmtResetText(p) {
+  if (!p) return '';
+  if (p.plan_expires_at) {
+    const m = String(p.plan_expires_at).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) return `${Number(m[2])}月${Number(m[3])}日 00:00 重置`;
+    return `${p.plan_expires_at} 重置`;
+  }
+  return p.window === 'monthly' ? '次月1日 00:00 重置' : '明日 00:00 重置';
+}
+function quotaSubRow(pname, p, subtitle) {
+  const remPct = p.remaining_pct;
+  const sw = p.switch_pct || 90;
+  const swRem = Math.max(0, 100 - sw);
+  let remHtml = '', barW = 0, tone = '';
+  if (remPct != null) {
+    const remStr = remPct >= 99.95 ? '100%' : (remPct % 1 === 0 ? remPct.toFixed(0) + '%' : remPct.toFixed(2).replace(/0$/, '') + '%');
+    barW = Math.min(100, Math.max(0, remPct));
+    tone = p.threshold_reached || remPct <= swRem ? 'bad' : (remPct <= swRem + 20 ? 'warn' : '');
+    remHtml = `<span class="qrow-rem ${tone}">剩余 ${remStr}</span>`;
+  } else {
+    const usedStr = p.unit === 'credits' ? fmtNum(Math.round(p.effective_used || 0)) + ' Credits' : fmtCompact(p.effective_used || 0) + ' tok';
+    barW = p.effective_used > 0 ? 100 : 0;
+    tone = 'neutral';
+    remHtml = `<span class="qrow-rem muted">今日 ${usedStr}</span>`;
+  }
+  const leftTxt = p.threshold_reached ? `<span class="raft-sticker coral-solid">已达 ${sw}% 切换线</span>` : esc(fmtResetText(p));
+  let rightTxt = '';
+  if (p.unit === 'credits') {
+    rightTxt = `已用 <b>${fmtNum(Math.round(p.effective_used || 0))}</b> / ${p.effective_limit != null ? fmtNum(Math.round(p.effective_limit)) : '—'} Credits`;
+  } else if (p.top_models && p.top_models.length) {
+    const m = p.top_models[0];
+    rightTxt = `最忙 <b>${esc(m.name)}</b> ${m.used_pct}%`;
+  } else if (p.effective_limit != null) {
+    rightTxt = `已用 <b>${fmtCompact(p.effective_used || 0)}</b> / ${fmtCompact(p.effective_limit)}`;
+  } else {
+    const tok = p.effective_used > 0 ? `${fmtCompact(p.effective_used)} tok · ` : '';
+    rightTxt = `${tok}${fmtNum(p.tasks || 0)} 任务`;
+  }
+  const markHtml = (remPct != null && sw > 0 && sw < 100) ? `<div class="qbar-mark" style="left:${swRem}%" title="剩余 ${swRem}%（已用 ${sw}%）自动切换"></div>` : '';
+  return `<div class="qrow">
+    <div class="qrow-top">
+      <div class="qrow-name">${esc(subtitle)} <button type="button" class="qcal" onclick="openCal('${esc(pname)}')">校准</button></div>
+      ${remHtml}
+    </div>
+    <div class="qbar-wrap"><div class="qbar-fill ${tone}" style="width:${barW.toFixed(1)}%"></div>${markHtml}</div>
+    <div class="qrow-foot"><span>${leftTxt}</span><span class="qdetail">${rightTxt}</span></div>
+  </div>`;
+}
+function renderQuotas(q) {
+  const el = $('#quotas');
+  if (!q || !q.providers) { _quotaProviders = {}; el.innerHTML = ''; return; }
+  _quotaProviders = q.providers;
+  const P = q.providers, syncSt = q.sync_status || {}, cards = [];
+
+  if (P.openai || P.anthropic) {
+    const po = P.openai, pa = P.anthropic, rows = [];
+    if (po) rows.push(quotaSubRow('openai', po, 'OpenAI · gpt-4.1 · 每日'));
+    if (pa) rows.push(quotaSubRow('anthropic', pa, 'Anthropic · claude-sonnet-4 · 每日'));
+    const anySw = Boolean((po && po.threshold_reached) || (pa && pa.threshold_reached));
+    const anyWarn = !anySw && Boolean((po && po.remaining_pct != null && po.remaining_pct <= 30) || (pa && pa.remaining_pct != null && pa.remaining_pct <= 30));
+    const upd = Math.max((po && po.updated_at) || 0, (pa && pa.updated_at) || 0);
+    cards.push(`<div class="qcard ${anySw ? 'switched' : (anyWarn ? 'warn' : '')}">
+      <div class="qhead">
+        <div class="qtitle">Primary Tier <span class="raft-sticker yellow">#1 → #2</span></div>
+        <div class="qactions">${upd ? `<span>${fmtHHMM(upd)}</span>` : ''}</div>
+      </div>
+      <div class="qrows">${rows.join('')}</div>
+    </div>`);
+  }
+
+  if (P.qoder) {
+    const pq = P.qoder, pst = syncSt.qoder || {};
+    const cls = pq.threshold_reached ? 'switched' : (pq.remaining_pct != null && pq.remaining_pct <= 30 ? 'warn' : '');
+    cards.push(`<div class="qcard ${cls}">
+      <div class="qhead">
+        <div class="qtitle">Qoder <span class="raft-sticker cyan">#3</span></div>
+        <div class="qactions">
+          ${pq.synced_at ? `<span>${fmtHHMM(pq.synced_at)}</span>` : ''}
+          <button type="button" class="qlink" ${pst.syncing ? 'disabled' : ''} onclick="syncProvider('qoder', this)">${pst.syncing ? '同步中…' : '同步'}</button>
+        </div>
+      </div>
+      <div class="qrows">${quotaSubRow('qoder', pq, '账户额度' + (pq.plan_name ? ' · ' + pq.plan_name : ''))}</div>
+    </div>`);
+  }
+
+  if (P.qwen || P.deepseek) {
+    const pqw = P.qwen, pds = P.deepseek, rows = [];
+    if (pqw) rows.push(quotaSubRow('qwen', pqw, 'Qwen · qwen-max · 每日'));
+    if (pds && (pds.tasks > 0 || pds.effective_used > 0 || pds.used_pct != null)) rows.push(quotaSubRow('deepseek', pds, 'DeepSeek · 每日'));
+    const upd = Math.max((pqw && pqw.updated_at) || 0, (pds && pds.updated_at) || 0);
+    cards.push(`<div class="qcard ${pqw && pqw.threshold_reached ? 'switched' : ''}">
+      <div class="qhead">
+        <div class="qtitle">Fallback Pool <span class="raft-sticker lavender">#4 兜底</span></div>
+        <div class="qactions">${upd ? `<span>${fmtHHMM(upd)}</span>` : ''}</div>
+      </div>
+      <div class="qrows">${rows.join('')}</div>
+    </div>`);
+  }
+  el.innerHTML = cards.join('');
+}
+
+function matchesSearch(v) {
+  if (!searchQuery) return true;
+  if ((v.label || '').toLowerCase().includes(searchQuery)) return true;
+  if ((v.report || '').toLowerCase().includes(searchQuery)) return true;
+  return (v.in_flight || []).some(t => (t.id || '').toLowerCase().includes(searchQuery));
+}
+function renderPools(d) {
+  const allLive = d.pools.filter(p => p.live);
+  const allFin = d.pools.filter(p => !p.live);
+  $('#navLiveCnt').textContent = allLive.length;
+  $('#navFinCnt').textContent = allFin.length;
+  renderRailPools(allLive);
+
+  const live = allLive.filter(matchesSearch);
+  const fin = allFin.filter(v => {
+    if (!matchesSearch(v)) return false;
+    if (histFilter === 'ok') return !v.fail && !v.stale;
+    if (histFilter === 'fail') return v.fail > 0;
+    if (histFilter === 'stale') return Boolean(v.stale);
+    return true;
+  });
+
+  $('#liveSectionCnt').textContent = live.length;
+  $('#histSectionCnt').textContent = fin.length;
+  $('#live').innerHTML = live.map(poolCard).join('') || '<div class="empty">当前没有运行中的 agent-pool 任务</div>';
+  $('#finished').innerHTML = fin.map(finRow).join('') || '<div class="empty" style="border:none">当前筛选条件下无历史记录</div>';
+}
+
+/* Right Slide-out Inspector Drawer */
+async function openDrawer(reportPath, taskId = null) {
+  selectedReport = reportPath;
+  selectedTaskId = taskId;
+  lastLogRaw = '';
+  $('#shell').classList.add('drawer-open');
+  if (lastData) renderPools(lastData);
+  await refreshDrawer();
+}
+function closeDrawer() {
+  selectedReport = null;
+  selectedTaskId = null;
+  drawerDetail = null;
+  lastLogRaw = '';
+  logExpanded = false;
+  $('#shell').classList.remove('drawer-open');
+  if (lastData) renderPools(lastData);
+}
+async function refreshDrawer() {
+  if (!selectedReport) return;
+  try {
+    const r = await fetch('/api/pool/detail?report=' + encodeURIComponent(selectedReport), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    drawerDetail = await r.json();
+    renderDrawer();
+    if (selectedTaskId) await loadTaskLog(selectedTaskId, true);
+  } catch (e) {
+    $('#drawerBody').innerHTML = `<div class="empty">无法读取池详情：${esc(e)}</div>`;
+  }
+}
+function setDrawerTaskFilter(f) { drawerTaskFilter = f; renderDrawer(); }
+function toggleLogErrorsOnly() { logErrorsOnly = !logErrorsOnly; applyLogDisplay(); renderDrawerButtons(); }
+function toggleLogExpanded() { logExpanded = !logExpanded; renderDrawer(); applyLogDisplay(); }
+function toggleLogFollow() { logFollow = !logFollow; renderDrawerButtons(); if (logFollow) scrollLogBottom(); }
+function scrollLogBottom() { const pre = $('#taskLogPre'); if (pre) pre.scrollTop = pre.scrollHeight; }
+
+function applyLogDisplay() {
+  const pre = $('#taskLogPre');
+  if (!pre) return;
+  if (!selectedTaskId) {
+    pre.textContent = '点击左侧任务胶囊或上方任务行，阅读格式化后的实时 stream.log 输出。';
+    return;
+  }
+  if (!lastLogRaw) return;
+  if (!logErrorsOnly) {
+    pre.textContent = lastLogRaw;
+  } else {
+    const errRe = /(error|fail|exception|traceback|timeout|panic|errno|assert|denied|rejected|429|5\d\d)/i;
+    const filtered = lastLogRaw.split('\n').filter(l => errRe.test(l));
+    pre.textContent = filtered.length ? filtered.join('\n') : '（当前尾部日志中未匹配到错误/失败关键字）';
+  }
+  if (logFollow) scrollLogBottom();
+}
+function renderDrawerButtons() {
+  const bErr = $('#btnLogErr'), bExp = $('#btnLogExp'), bFol = $('#btnLogFol');
+  if (bErr) bErr.classList.toggle('active', logErrorsOnly);
+  if (bExp) { bExp.classList.toggle('active', logExpanded); bExp.textContent = logExpanded ? '还原分屏' : '放大日志'; }
+  if (bFol) bFol.classList.toggle('active', logFollow);
+}
+
+function renderDrawer() {
+  const d = drawerDetail;
+  if (!d) return;
+  $('#drawerTitle').textContent = d.label || '池详情';
+  const b = $('#drawerBadge');
+  b.className = 'raft-sticker ' + (d.live ? 'lime-solid' : (d.stale ? 'orange' : 'muted'));
+  b.textContent = d.live ? 'LIVE' : (d.stale ? 'STALE' : (d.status || 'DONE').toUpperCase());
+
+  const tasks = d.tasks || [];
+  const filtered = tasks.filter(t => {
+    if (drawerTaskFilter === 'run') return t.state === 'running';
+    if (drawerTaskFilter === 'fail') return t.state === 'fail';
+    if (drawerTaskFilter === 'ok') return t.state === 'ok';
+    return true;
+  });
+  const cntRun = tasks.filter(t => t.state === 'running').length;
+  const cntFail = tasks.filter(t => t.state === 'fail').length;
+  const cntOk = tasks.filter(t => t.state === 'ok').length;
+
+  const retryCmd = d.retry_cmd || '';
+  const listHtml = filtered.slice(0, 150).map(t => {
+    const stCls = t.state === 'running' ? 'run' : (t.state === 'fail' ? 'fail' : (t.state === 'skip' ? 'skip' : 'ok'));
+    const act = selectedTaskId === t.id ? 'active' : '';
+    return `<div class="d-task-row ${act}" onclick="loadTaskLog('${esc(t.id)}')">
+      <span class="d-st-dot ${stCls}"></span>
+      <div style="min-width:0">
+        <div class="d-tid">${esc(t.id)}${t.patch ? ' <span class="raft-sticker lime" style="padding:0 4px;font-size:9px">patch</span>' : ''}</div>
+        ${t.error ? `<div class="d-terr" title="${esc(t.error)}">${esc(t.error)}</div>` : ''}
+      </div>
+      <span class="d-tmeta">${esc(shortModel(t.model || ''))}</span>
+      <span class="d-tmeta">${fmtDur(t.elapsed_s)}</span>
+    </div>`;
+  }).join('') || '<div class="raft-rail-empty">当前筛选下无任务</div>';
+
+  $('#drawerBody').innerHTML = `
+    <div class="d-box">
+      <div class="d-box-head" style="margin-bottom:5px">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(d.report)}">${esc(trimPath(d.report_short || d.report, 48))}</span>
+        <span class="raft-sticker yellow">${fmtNum(d.done)}/${fmtNum(d.total)}</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <button type="button" class="raft-btn sm" onclick="copyText('${esc(d.report)}','已复制报告路径')">复制报告路径</button>
+        ${retryCmd ? `<button type="button" class="raft-btn sm primary" onclick="copyText(${JSON.stringify(retryCmd)},'已复制失败重跑命令')">复制 Retry (${cntFail})</button>` : ''}
+        ${!d.live ? `<button type="button" class="raft-btn sm danger" onclick="removePool('${esc(d.report)}')">移除记录</button>` : ''}
+      </div>
+    </div>
+
+    ${logExpanded ? '' : `<div class="d-box">
+      <div class="d-box-head">
+        <span>任务明细（点击看日志）</span>
+        <div class="sec-tabs">
+          <button type="button" class="sec-tab ${drawerTaskFilter === 'all' ? 'active' : ''}" onclick="setDrawerTaskFilter('all')">全部 ${tasks.length}</button>
+          <button type="button" class="sec-tab ${drawerTaskFilter === 'run' ? 'active' : ''}" onclick="setDrawerTaskFilter('run')">在跑 ${cntRun}</button>
+          <button type="button" class="sec-tab ${drawerTaskFilter === 'fail' ? 'active' : ''}" onclick="setDrawerTaskFilter('fail')">失败 ${cntFail}</button>
+          <button type="button" class="sec-tab ${drawerTaskFilter === 'ok' ? 'active' : ''}" onclick="setDrawerTaskFilter('ok')">成功 ${cntOk}</button>
+        </div>
+      </div>
+      <div class="d-task-list">${listHtml}</div>
+    </div>`}
+
+    <div class="d-box log-grow">
+      <div class="d-box-head">
+        <span id="logHeader" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">日志 ${selectedTaskId ? '· ' + esc(selectedTaskId) : ''}</span>
+        <div class="d-log-controls">
+          <button type="button" class="raft-btn sm ${logErrorsOnly ? 'active' : ''}" id="btnLogErr" onclick="toggleLogErrorsOnly()">仅看报错</button>
+          <button type="button" class="raft-btn sm ${logExpanded ? 'active' : ''}" id="btnLogExp" onclick="toggleLogExpanded()">${logExpanded ? '还原分屏' : '放大日志'}</button>
+          <button type="button" class="raft-btn sm ${logFollow ? 'active' : ''}" id="btnLogFol" onclick="toggleLogFollow()">Follow</button>
+          ${selectedTaskId ? `<button type="button" class="raft-btn sm cyan" onclick="loadTaskLog('${esc(selectedTaskId)}')">↻</button>` : ''}
+        </div>
+      </div>
+      <pre class="d-log" id="taskLogPre">${selectedTaskId ? '正在加载日志…' : '点击左侧任务胶囊或上方任务行，阅读格式化后的实时 stream.log 输出。'}</pre>
+    </div>
+  `;
+  applyLogDisplay();
+}
+
+async function loadTaskLog(taskId, silent = false) {
+  selectedTaskId = taskId;
+  $$('.d-task-row').forEach(el => {
+    const tidEl = el.querySelector('.d-tid');
+    el.classList.toggle('active', Boolean(tidEl && tidEl.textContent.trim().startsWith(taskId)));
+  });
+  const hdr = $('#logHeader');
+  if (hdr && !silent) hdr.textContent = '日志 · ' + taskId;
+  const pre = $('#taskLogPre');
+  if (pre && !silent) pre.textContent = '加载中…';
+  try {
+    const url = '/api/pool/task-log?report=' + encodeURIComponent(selectedReport) + '&task_id=' + encodeURIComponent(taskId) + '&lines=180';
+    const r = await fetch(url, { cache: 'no-store' });
+    const d = await r.json();
+    if (!r.ok || !d.ok) {
+      lastLogRaw = '';
+      if (pre) pre.textContent = d.error || '暂无日志文件';
+      return;
+    }
+    if (hdr) hdr.textContent = `日志 · ${taskId} (${d.log_file || ''})`;
+    lastLogRaw = d.tail || '(日志文件为空)';
+    applyLogDisplay();
+  } catch (e) {
+    if (pre) pre.textContent = '读取日志失败: ' + e;
+  }
+}
+
+async function removePool(reportPath) {
+  try {
+    const r = await fetch('/api/pool/remove', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ report: reportPath }),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || r.status);
+    if (selectedReport === reportPath) closeDrawer();
+    showToast('已从历史列表移除');
+    await tick(true);
+  } catch (e) {
+    showToast('移除失败: ' + e);
+  }
+}
+
+function openCal(pname) {
+  const p = _quotaProviders[pname];
+  if (!p) return;
+  _calProvider = pname;
+  const wm = windowMeta(p.window, p);
+  const unit = p.unit || 'tokens';
+  $('#calTitle').textContent = `校准 ${p.label || pname} (${pname})`;
+  $('#calDesc').textContent = `周期：${wm.tag}（${p.period || '—'}，${wm.reset}）${p.note ? ' · ' + p.note : ''}`;
+  $('#calPctLabel').textContent = `${wm.adj}已用百分比 %（0-100；留空不改）`;
+  $('#calRemPctLabel').textContent = `${wm.adj}剩余百分比 %（0-100，与上项二选一）`;
+  $('#calUsedLabel').textContent = `${wm.adj}已用绝对值（${unit}，留空不改）`;
+  $('#calLimitLabel').textContent = `${wm.limitName}（${unit}，0 表示不限，留空不改）`;
+  $('#calLimit').placeholder = p.effective_limit != null ? `当前 ${fmtNum(Math.round(p.effective_limit))}` : (unit === 'credits' ? '例如 50000' : '例如 100000000');
+  $('#calUsedPct').value = '';
+  $('#calRemPct').value = '';
+  $('#calUsed').value = '';
+  $('#calLimit').value = '';
+  $('#calSwitch').value = p.switch_pct != null ? p.switch_pct : '';
+  $('#calModal').classList.remove('hidden');
+}
+function closeCal() { $('#calModal').classList.add('hidden'); _calProvider = null; }
+async function syncProvider(pname, btn) {
+  const prev = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
+  try {
+    const r = await fetch('/api/quota/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: pname }) });
+    const d = await r.json();
+    if (!r.ok || !d.ok) {
+      throw new Error(d.error || r.status);
+    }
+    showToast(`已完成 ${pname} 额度同步`);
+    await tick(true);
+  } catch (e) { showToast('同步失败: ' + e); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = prev || '同步'; } }
+}
+async function saveCal() {
+  if (!_calProvider) { closeCal(); return; }
+  const body = { provider: _calProvider };
+  const num = id => { const v = $(id).value.trim(); return v === '' ? null : Number(v); };
+  if (num('#calUsedPct') != null) body.used_pct = num('#calUsedPct');
+  if (num('#calRemPct') != null) body.remaining_pct = num('#calRemPct');
+  if (num('#calUsed') != null) body.used = num('#calUsed');
+  if (num('#calLimit') != null) body.limit = num('#calLimit');
+  if (num('#calSwitch') != null) body.switch_pct = num('#calSwitch');
+  try {
+    const r = await fetch('/api/quota/calibrate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(r.status);
+    closeCal();
+    showToast('校准已保存');
+    await tick(true);
+  } catch (e) { showToast('校准失败: ' + e); }
+}
+
+function render(d) {
+  lastData = d;
+  renderStats(d.totals);
+  renderSparkline(d.series, d.totals, d.host);
+  renderCompactQuotas(d.quota);
+  renderHost(d.host);
+  renderRouteIndicators(d.quota);
+  renderQuotas(d.quota);
+  renderPools(d);
+  $('#updated').textContent = fmtClock(d.now);
+  document.title = `Agent Pool · ${d.totals.done}/${d.totals.total} · ${d.totals.in_flight_count} 在跑`;
+}
+async function tick(force = false) {
+  if (paused && !force) return;
+  try {
+    const r = await fetch('/api/pools', { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    render(await r.json());
+    $('#banner').classList.add('hidden');
+    $('#liveDot').classList.remove('bad');
+    if (selectedReport) await refreshDrawer();
+  } catch (e) {
+    $('#banner').textContent = '监控服务连接失败，自动重试中…';
+    $('#banner').classList.remove('hidden');
+    $('#liveDot').classList.add('bad');
+  }
+  nextAt = Date.now() + REFRESH;
+}
+setInterval(() => {
+  $('#cd').textContent = paused ? '暂停' : Math.max(0, Math.ceil((nextAt - Date.now()) / 1000)) + 's';
+}, 1000);
+setInterval(() => tick(false), REFRESH);
+tick(true);
+</script>
+</body>
+</html>

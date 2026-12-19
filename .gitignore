@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log
+pools.json
+quota_ledger.json
+quota_ledger.lock
+memory.jsonl
+.DS_Store
+.env
+*.secret

@@ -1,0 +1,225 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "$description": "Raft Sketch & Pixel Systems Design System — canonical UI, Technical Diagram (Outer-B + Card-A), OG Card, and Operational Dashboard tokens.",
+  "$extensions": {
+    "raft-sketch": {
+      "version": "1.0.0",
+      "license": "MIT",
+      "companionSkill": "raft-sketch-design"
+    }
+  },
+  "color": {
+    "light": {
+      "ink": {
+        "primary": { "$value": "#141111", "$type": "color", "$description": "Primary warm charcoal ink for text and structural borders" },
+        "soft": { "$value": "rgba(20, 17, 17, 0.76)", "$type": "color", "$description": "Secondary body ink on warm paper" },
+        "muted": { "$value": "rgba(20, 17, 17, 0.64)", "$type": "color", "$description": "Muted captions, metadata, and axis annotations" },
+        "line": { "$value": "#141111", "$type": "color", "$description": "Primary framing stroke" },
+        "seam": { "$value": "rgba(20, 17, 17, 0.34)", "$type": "color", "$description": "Subtle divider seam between sections" },
+        "hairline": { "$value": "rgba(20, 17, 17, 0.14)", "$type": "color", "$description": "Hairline rules and table grid lines" },
+        "dot": { "$value": "rgba(20, 17, 17, 0.09)", "$type": "color", "$description": "Drafting-board dot-grid ink" }
+      },
+      "surface": {
+        "canvas": { "$value": "#ffffff", "$type": "color", "$description": "Base viewport canvas under dot grid" },
+        "paper": { "$value": "#fdfbf5", "$type": "color", "$description": "Warm drafting paper for cards, diagrams, and OG plates" },
+        "muted": { "$value": "#f5f3ec", "$type": "color", "$description": "Inset surface for inputs, code blocks, and subtle panels" }
+      },
+      "accent": {
+        "yellow": { "$value": "#f8d848", "$type": "color", "$description": "Primary focal highlight, active pills, FIG badges, primary CTAs" },
+        "yellowHover": { "$value": "#eccb37", "$type": "color" },
+        "yellowSoft": { "$value": "#fef8db", "$type": "color", "$description": "Flat pastel highlight wash" },
+        "cyan": { "$value": "#5ccfe6", "$type": "color", "$description": "Forward data flow, tensors, memory access, info state" },
+        "cyanSoft": { "$value": "#e6f8fc", "$type": "color" },
+        "lime": { "$value": "#a6df62", "$type": "color", "$description": "Success, accepted tokens, optimizer output, cache hit" },
+        "limeSoft": { "$value": "#effbe1", "$type": "color" },
+        "lavender": { "$value": "#c9b6f4", "$type": "color", "$description": "Attention state, KV cache, shared memory pools" },
+        "lavenderSoft": { "$value": "#f4effd", "$type": "color" },
+        "orange": { "$value": "#f5a962", "$type": "color", "$description": "Compute routing, backward pass, caution, queued state" },
+        "orangeSoft": { "$value": "#fef1e3", "$type": "color" },
+        "coral": { "$value": "#f07a6e", "$type": "color", "$description": "Outliers, pipeline bubbles, stalls, failure states" },
+        "coralSoft": { "$value": "#fdece9", "$type": "color" }
+      },
+      "semanticInk": {
+        "primary": { "$value": "#1f4e79", "$type": "color", "$description": "WCAG AA >= 7.5:1 link and interactive text color" },
+        "green": { "$value": "#166534", "$type": "color", "$description": "High-contrast status text for success/green badges" },
+        "blue": { "$value": "#1d6a96", "$type": "color", "$description": "High-contrast diagram stroke and info text" },
+        "amber": { "$value": "#9a3412", "$type": "color", "$description": "High-contrast warning/compute ink" },
+        "purple": { "$value": "#5b3ea8", "$type": "color", "$description": "High-contrast attention/state ink" },
+        "red": { "$value": "#b91c1c", "$type": "color", "$description": "High-contrast error/bottleneck ink" },
+        "diagramGreen": { "$value": "#277531", "$type": "color", "$description": "Diagram stroke green" },
+        "diagramAmber": { "$value": "#b45a16", "$type": "color", "$description": "Diagram stroke amber" },
+        "diagramRed": { "$value": "#c0392b", "$type": "color", "$description": "Diagram stroke coral-red" }
+      }
+    },
+    "dark": {
+      "ink": {
+        "primary": { "$value": "#f4efe4", "$type": "color", "$description": "Warm parchment ink on charcoal drafting board" },
+        "soft": { "$value": "rgba(244, 239, 228, 0.78)", "$type": "color" },
+        "muted": { "$value": "rgba(244, 239, 228, 0.58)", "$type": "color" },
+        "line": { "$value": "rgba(244, 239, 228, 0.42)", "$type": "color" },
+        "seam": { "$value": "rgba(244, 239, 228, 0.24)", "$type": "color" },
+        "hairline": { "$value": "rgba(244, 239, 228, 0.12)", "$type": "color" },
+        "dot": { "$value": "rgba(244, 239, 228, 0.08)", "$type": "color" },
+        "onYellow": { "$value": "#141111", "$type": "color", "$description": "Mandatory warm-black ink whenever text sits on #f8d848 in dark mode" }
+      },
+      "surface": {
+        "canvas": { "$value": "#151412", "$type": "color", "$description": "Warm charcoal viewport canvas" },
+        "paper": { "$value": "#1e1c19", "$type": "color", "$description": "Elevated dark drafting surface" },
+        "muted": { "$value": "#272420", "$type": "color", "$description": "Inset control and code surface" }
+      },
+      "accent": {
+        "yellow": { "$value": "#f8d848", "$type": "color" },
+        "yellowHover": { "$value": "#eccb37", "$type": "color" },
+        "yellowSoft": { "$value": "rgba(248, 216, 72, 0.16)", "$type": "color" },
+        "cyan": { "$value": "#5ccfe6", "$type": "color" },
+        "cyanSoft": { "$value": "rgba(92, 207, 230, 0.15)", "$type": "color" },
+        "lime": { "$value": "#a6df62", "$type": "color" },
+        "limeSoft": { "$value": "rgba(166, 223, 98, 0.15)", "$type": "color" },
+        "lavender": { "$value": "#c9b6f4", "$type": "color" },
+        "lavenderSoft": { "$value": "rgba(201, 182, 244, 0.16)", "$type": "color" },
+        "orange": { "$value": "#f5a962", "$type": "color" },
+        "orangeSoft": { "$value": "rgba(245, 169, 98, 0.16)", "$type": "color" },
+        "coral": { "$value": "#f07a6e", "$type": "color" },
+        "coralSoft": { "$value": "rgba(240, 122, 110, 0.16)", "$type": "color" }
+      },
+      "semanticInk": {
+        "primary": { "$value": "#8cc2f0", "$type": "color" },
+        "green": { "$value": "#a6df62", "$type": "color" },
+        "blue": { "$value": "#5ccfe6", "$type": "color" },
+        "amber": { "$value": "#f5a962", "$type": "color" },
+        "purple": { "$value": "#c9b6f4", "$type": "color" },
+        "red": { "$value": "#f07a6e", "$type": "color" }
+      }
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "sans": {
+        "$value": ["Space Grotesk", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", "system-ui", "sans-serif"],
+        "$type": "fontFamily"
+      },
+      "mono": {
+        "$value": ["Space Mono", "JetBrains Mono", "ui-monospace", "SF Mono", "Menlo", "Consolas", "monospace"],
+        "$type": "fontFamily"
+      }
+    },
+    "lineHeight": {
+      "tight": { "$value": 1.25, "$type": "number" },
+      "snug": { "$value": 1.375, "$type": "number" },
+      "normal": { "$value": 1.5, "$type": "number" },
+      "relaxed": { "$value": 1.65, "$type": "number" },
+      "loose": { "$value": 1.78, "$type": "number" }
+    }
+  },
+  "radius": {
+    "sticker": { "$value": "4px", "$type": "dimension" },
+    "chip": { "$value": "6px", "$type": "dimension" },
+    "control": { "$value": "8px", "$type": "dimension" },
+    "card": { "$value": "10px", "$type": "dimension" },
+    "shell": { "$value": "12px", "$type": "dimension" }
+  },
+  "shadow": {
+    "light": {
+      "sm": { "$value": "2px 2px 0 #141111", "$type": "shadow", "$description": "Restrained tactile offset for primary buttons and active pills" },
+      "md": { "$value": "4px 4px 0 #141111", "$type": "shadow", "$description": "Hero shell / primary callout card only; never stack on nested controls" },
+      "lg": { "$value": "5px 5px 0 #141111", "$type": "shadow", "$description": "Modal dialogs and floating drawers" }
+    },
+    "dark": {
+      "sm": { "$value": "2px 2px 0 #070605", "$type": "shadow" },
+      "md": { "$value": "4px 4px 0 #070605", "$type": "shadow" },
+      "lg": { "$value": "5px 5px 0 #070605", "$type": "shadow" }
+    }
+  },
+  "motion": {
+    "easing": {
+      "settle": { "$value": [0.16, 1, 0.3, 1], "$type": "cubicBezier", "$description": "Fast-then-decelerate settling curve (no bouncy overshoot)" }
+    },
+    "duration": {
+      "fast": { "$value": "120ms", "$type": "duration" },
+      "base": { "$value": "220ms", "$type": "duration" },
+      "slow": { "$value": "320ms", "$type": "duration" }
+    }
+  },
+  "diagram": {
+    "$description": "Architect-Restrained Rough.js hand-drawn SVG tokens (Outer-B Fountain-Pen + Card-A Excalidraw Native Overlapping Multi-Stroke, zero drop shadows).",
+    "canvas": {
+      "width": { "$value": 1200, "$type": "number" },
+      "heightRange": { "$value": [560, 780], "$type": "number" },
+      "dotGridSpacing": { "$value": "24px", "$type": "dimension" },
+      "dotGridOpacity": { "$value": 0.08, "$type": "number" },
+      "dropShadow": { "$value": "forbidden", "$type": "string" }
+    },
+    "strokes": {
+      "outerPlatePrimary": {
+        "$description": "Outer-B primary stroke: locked corners, crisp editorial frame",
+        "roughness": 0.44,
+        "bowing": 0.65,
+        "strokeWidthMin": 1.6,
+        "preserveVertices": true,
+        "disableMultiStroke": true
+      },
+      "outerPlateGhost": {
+        "$description": "Outer-B companion ghost stroke on identical contour for pen breathing room",
+        "roughness": 1.18,
+        "bowing": 1.45,
+        "maxRandomnessOffset": 2.0,
+        "strokeWidth": 0.85,
+        "strokeOpacity": 0.48,
+        "preserveVertices": false,
+        "disableMultiStroke": true
+      },
+      "majorCard": {
+        "$description": "Card-A Excalidraw native overlapping multi-stroke on same contour (zero mechanical double-rail gap)",
+        "roughness": 0.86,
+        "bowing": 0.94,
+        "maxRandomnessOffset": 1.6,
+        "strokeWidthMax": 1.45,
+        "preserveVertices": false,
+        "disableMultiStroke": false
+      },
+      "smallBox": {
+        "$description": "Capsules, badges, table cells, dashed sub-regions",
+        "roughness": 0.28,
+        "bowing": 0.42,
+        "preserveVertices": true,
+        "disableMultiStroke": true
+      },
+      "connector": {
+        "$description": "Data/control flow lines, orthogonal rounded-corner paths (Q r=10-12px)",
+        "roughness": 0.62,
+        "bowing": 1.05,
+        "preserveVertices": true,
+        "disableMultiStroke": true
+      },
+      "divider": {
+        "roughness": 0.28,
+        "bowing": 0.35,
+        "preserveVertices": true,
+        "disableMultiStroke": true
+      },
+      "arrowhead": {
+        "$description": "Open-V hand-drawn chevron replacing solid triangle markers",
+        "roughness": 0.42,
+        "bowing": 0.35,
+        "length": 9.5,
+        "angleDeg": 26,
+        "preserveVertices": true,
+        "disableMultiStroke": true
+      },
+      "circle": {
+        "$description": "Fork dots and port terminals",
+        "roughness": 0.42,
+        "bowing": 0.5,
+        "disableMultiStroke": true
+      }
+    },
+    "ogCard": {
+      "width": 1200,
+      "height": 630,
+      "headerBandHeight": 82,
+      "dotGridSpacing": 20,
+      "headerFill": "#f8d848",
+      "paperFill": "#fdfbf5"
+    }
+  }
+}

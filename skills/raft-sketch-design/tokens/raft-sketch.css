@@ -1,0 +1,171 @@
+/* ============================================================================
+ * Raft Sketch & Pixel Systems Design Tokens (v1.0.0)
+ * Canonical zero-dependency CSS variable layer for web apps, technical blogs,
+ * interactive labs, and operational consoles (e.g. agent-pool-monitor).
+ * ============================================================================ */
+
+:root {
+  /* Core Ink & Line System */
+  --raft-ink: #141111;
+  --raft-ink-soft: rgba(20, 17, 17, 0.76);
+  --raft-ink-muted: rgba(20, 17, 17, 0.64);
+  --raft-line: #141111;
+  --raft-seam: rgba(20, 17, 17, 0.34);
+  --raft-hairline: rgba(20, 17, 17, 0.14);
+  --raft-dot: rgba(20, 17, 17, 0.09);
+
+  /* Paper & Sticker Palette (flat pastel washes + warm ink strokes) */
+  --raft-canvas: #ffffff;
+  --raft-paper: #fdfbf5;
+  --raft-muted-fill: #f5f3ec;
+  --raft-yellow: #f8d848;
+  --raft-yellow-hover: #eccb37;
+  --raft-yellow-soft: #fef8db;
+  --raft-cyan: #5ccfe6;
+  --raft-cyan-soft: #e6f8fc;
+  --raft-lime: #a6df62;
+  --raft-lime-soft: #effbe1;
+  --raft-lavender: #c9b6f4;
+  --raft-lavender-soft: #f4effd;
+  --raft-orange: #f5a962;
+  --raft-orange-soft: #fef1e3;
+  --raft-coral: #f07a6e;
+  --raft-coral-soft: #fdece9;
+
+  /* High-Contrast Semantic Inks on Paper (WCAG AA+) */
+  --raft-ink-on-yellow: #141111;
+  --raft-primary-ink: #1f4e79;
+  --raft-green-ink: #166534;
+  --raft-blue-ink: #1d6a96;
+  --raft-amber-ink: #9a3412;
+  --raft-purple-ink: #5b3ea8;
+  --raft-red-ink: #b91c1c;
+
+  /* Tactile Hard-Offset Shadows & Radii (use sparingly: hero shell & primary CTAs only) */
+  --raft-shadow-sm: 2px 2px 0 #141111;
+  --raft-shadow-md: 4px 4px 0 #141111;
+  --raft-shadow-lg: 5px 5px 0 #141111;
+  --raft-r-sticker: 4px;
+  --raft-r-chip: 6px;
+  --raft-r-control: 8px;
+  --raft-r-card: 10px;
+  --raft-r-shell: 12px;
+
+  /* Typography */
+  --raft-font-sans: "Space Grotesk", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC",
+                    "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --raft-font-mono: "Space Mono", "JetBrains Mono", ui-monospace, "SF Mono",
+                    Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  /* Motion — fast-then-decelerate settling curve */
+  --raft-ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+  --raft-duration-fast: 120ms;
+  --raft-duration-base: 220ms;
+  --raft-duration-slow: 320ms;
+}
+
+/* Dark Mode — Warm Charcoal Raft Drafting Board */
+.dark,
+html.dark,
+[data-theme="dark"] {
+  --raft-ink: #f4efe4;
+  --raft-ink-soft: rgba(244, 239, 228, 0.78);
+  --raft-ink-muted: rgba(244, 239, 228, 0.58);
+  --raft-line: rgba(244, 239, 228, 0.42);
+  --raft-seam: rgba(244, 239, 228, 0.24);
+  --raft-hairline: rgba(244, 239, 228, 0.12);
+  --raft-dot: rgba(244, 239, 228, 0.08);
+
+  --raft-canvas: #151412;
+  --raft-paper: #1e1c19;
+  --raft-muted-fill: #272420;
+
+  --raft-yellow: #f8d848;
+  --raft-yellow-hover: #eccb37;
+  --raft-yellow-soft: rgba(248, 216, 72, 0.16);
+  --raft-cyan: #5ccfe6;
+  --raft-cyan-soft: rgba(92, 207, 230, 0.15);
+  --raft-lime: #a6df62;
+  --raft-lime-soft: rgba(166, 223, 98, 0.15);
+  --raft-lavender: #c9b6f4;
+  --raft-lavender-soft: rgba(201, 182, 244, 0.16);
+  --raft-orange: #f5a962;
+  --raft-orange-soft: rgba(245, 169, 98, 0.16);
+  --raft-coral: #f07a6e;
+  --raft-coral-soft: rgba(240, 122, 110, 0.16);
+
+  --raft-ink-on-yellow: #141111;
+  --raft-primary-ink: #8cc2f0;
+  --raft-green-ink: #a6df62;
+  --raft-blue-ink: #5ccfe6;
+  --raft-amber-ink: #f5a962;
+  --raft-purple-ink: #c9b6f4;
+  --raft-red-ink: #f07a6e;
+
+  --raft-shadow-sm: 2px 2px 0 #070605;
+  --raft-shadow-md: 4px 4px 0 #070605;
+  --raft-shadow-lg: 5px 5px 0 #070605;
+}
+
+/* Optional Utility: Dot-Grid Drafting Canvas */
+.raft-dot-canvas {
+  background-color: var(--raft-canvas);
+  background-image: radial-gradient(var(--raft-dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+  color: var(--raft-ink);
+  font-family: var(--raft-font-sans);
+}
+
+/* Optional Utility: Tactile Yellow Action Button (warm-black text in both modes) */
+.raft-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--raft-yellow);
+  color: var(--raft-ink-on-yellow);
+  border: 1.5px solid var(--raft-ink);
+  border-radius: var(--raft-r-control);
+  box-shadow: var(--raft-shadow-sm);
+  font-weight: 600;
+  transition: transform var(--raft-duration-fast) var(--raft-ease-settle),
+              box-shadow var(--raft-duration-fast) var(--raft-ease-settle),
+              background-color var(--raft-duration-fast) var(--raft-ease-settle);
+}
+.raft-btn-primary:hover {
+  background: var(--raft-yellow-hover);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #141111;
+}
+.raft-btn-primary:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #141111;
+}
+
+/* Optional Utility: Double-Line Editorial Frame (CSS counterpart to SVG Outer-B, zero drop shadow) */
+.raft-frame-double {
+  position: relative;
+  background: var(--raft-paper);
+  border: 1.6px solid var(--raft-line);
+  border-radius: var(--raft-r-shell);
+}
+.raft-frame-double::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid var(--raft-seam);
+  border-radius: calc(var(--raft-r-shell) - 3px);
+  pointer-events: none;
+}
+
+/* Optional Utility: Soften bright paper SVG diagrams in dark mode */
+.dark img.raft-diagram-svg,
+html.dark img.raft-diagram-svg {
+  filter: brightness(0.92) contrast(0.96);
+  border-radius: var(--raft-r-card);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .raft-btn-primary {
+    transition: none;
+  }
+}
