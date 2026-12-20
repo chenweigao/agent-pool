@@ -29,7 +29,7 @@ jobs:
         run: python3 -m pip install --upgrade pip pytest
 
       - name: Python syntax check
-        run: python3 -m py_compile scripts/*.py monitor/monitor.py tests/test_agent_pool.py
+        run: python3 -m py_compile scripts/*.py monitor/*.py tests/test_agent_pool.py
 
       - name: Run unit tests
         env:
@@ -37,6 +37,29 @@ jobs:
           MKL_NUM_THREADS: "1"
           OPENBLAS_NUM_THREADS: "1"
         run: pytest -q tests/test_agent_pool.py
+
+      - name: Packaging & CLI smoke check (non-editable wheel)
+        run: |
+          python3 -m venv /tmp/ap-ci-venv
+          /tmp/ap-ci-venv/bin/python -m pip install --upgrade pip
+          /tmp/ap-ci-venv/bin/python -m pip install --no-deps .
+          cd /tmp
+          /tmp/ap-ci-venv/bin/agent-pool --help > /dev/null
+          /tmp/ap-ci-venv/bin/agent-pool models > /dev/null
+          /tmp/ap-ci-venv/bin/agent-pool-delta --help > /dev/null
+          /tmp/ap-ci-venv/bin/agent-pool-monitor --help > /dev/null
+          /tmp/ap-ci-venv/bin/python - <<'PY'
+          from agent_pool_pkg import agent_pool, quota_ledger
+          from agent_pool_pkg.monitor import monitor
+
+          assert agent_pool._quota_ledger is quota_ledger
+          assert monitor._quota_ledger is quota_ledger
+          assert monitor.UI_HTML.is_file()
+          assert b"Agent Pool" in monitor.UI_HTML.read_bytes()
+          assert "site-packages" not in monitor.REGISTRY.parts
+          print("Installed wheel smoke check passed:", monitor.UI_HTML)
+          PY
+          rm -rf /tmp/ap-ci-venv
 
       - name: Zero-leak audit on tracked files
         run: |

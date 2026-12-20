@@ -27,18 +27,28 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-_AP_SCRIPTS = HERE.parent / "scripts"
-if str(_AP_SCRIPTS) not in sys.path and _AP_SCRIPTS.is_dir():
-    sys.path.insert(0, str(_AP_SCRIPTS))
 try:
-    import quota_ledger as _quota_ledger
+    from .. import quota_ledger as _quota_ledger
+except ImportError:
+    _AP_SCRIPTS = HERE.parent / "scripts"
+    if str(_AP_SCRIPTS) not in sys.path and _AP_SCRIPTS.is_dir():
+        sys.path.insert(0, str(_AP_SCRIPTS))
+    try:
+        import quota_ledger as _quota_ledger
+    except Exception:
+        _quota_ledger = None
 except Exception:
     _quota_ledger = None
 
 UI_HTML = HERE / "ui.html"
 FONT_DIR = Path(os.environ.get("AGENT_POOL_FONT_DIR", str(HERE / "assets/fonts")))
 ALLOWED_FONTS = frozenset({"inter-var.woff2", "jetbrains-mono-var.woff2"})
-REGISTRY = HERE / "pools.json"
+_DEFAULT_REGISTRY = (
+    HERE / "pools.json"
+    if (HERE.parent / "scripts").is_dir() and "site-packages" not in HERE.parts
+    else Path.home() / ".config" / "agent-pool" / "pools.json"
+)
+REGISTRY = Path(os.environ.get("AGENT_POOL_MONITOR_REGISTRY", str(_DEFAULT_REGISTRY))).expanduser()
 GENERIC_STEMS = {"pool_report", "report", "pool"}
 GENERIC_DIRS = {"scratch", "logs", "out", "output", "results"}
 RETENTION_S = 30 * 86400
@@ -96,6 +106,7 @@ def load_registry():
 
 
 def save_registry():
+    REGISTRY.parent.mkdir(parents=True, exist_ok=True)
     tmp = REGISTRY.with_suffix(".tmp")
     tmp.write_text(json.dumps(_registry, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(REGISTRY)

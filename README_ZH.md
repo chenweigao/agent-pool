@@ -44,13 +44,23 @@
 
 ## 快速上手
 
+### 一行安装（零第三方 Python 依赖）
+
+```bash
+uv tool install git+https://github.com/chenweigao/agent-pool
+# or: pipx install git+https://github.com/chenweigao/agent-pool
+# 或本地源码安装：pip install --no-deps .
+```
+
+安装后直接提供三个命令行入口：`agent-pool`、`agent-pool-delta`、`agent-pool-monitor`。（在仓库目录内仍可继续直接运行 `python3 scripts/agent_pool.py` 与 `python3 monitor/monitor.py`。）
+
 ```bash
 # 1. 环境自检与模型别名查看
-python3 scripts/agent_pool.py doctor --backend all
-python3 scripts/agent_pool.py models
+agent-pool doctor --backend all
+agent-pool models
 
 # 2. 高并发只读审计（级联多通道 + 组织记忆注入）
-python3 scripts/agent_pool.py run \
+agent-pool run \
   --model-pool "kimi/openai/gpt-4.1,kimi/anthropic/claude-sonnet-4,qoder/auto" \
   --pool-strategy cascade \
   --mode readonly \
@@ -61,7 +71,7 @@ python3 scripts/agent_pool.py run \
   --report /tmp/pool_report.json
 
 # 3. 隔离并行代码修复（独立 Worktree + 防作弊 + 反馈重试）
-python3 scripts/agent_pool.py run \
+agent-pool run \
   --backend kimi --model openai/gpt-4.1 \
   --tasks /tmp/fix_tasks.json \
   --worktree auto --patch-dir /tmp/patches \
@@ -72,7 +82,7 @@ python3 scripts/agent_pool.py run \
   --report /tmp/fix_report.json
 
 # 4. 启动 Raft Sketch 实时监控台
-python3 monitor/monitor.py --host 127.0.0.1 --port 8130
+agent-pool-monitor --host 127.0.0.1 --port 8130
 # 浏览器访问 http://127.0.0.1:8130/
 ```
 

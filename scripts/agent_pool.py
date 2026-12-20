@@ -56,10 +56,15 @@ from typing import Any, Callable
 VERSION = "2.7.0"
 
 try:
-    _SCRIPT_DIR = str(Path(__file__).resolve().parent)
-    if _SCRIPT_DIR not in sys.path:
-        sys.path.insert(0, _SCRIPT_DIR)
-    import quota_ledger as _quota_ledger
+    from . import quota_ledger as _quota_ledger
+except ImportError:
+    try:
+        _SCRIPT_DIR = str(Path(__file__).resolve().parent)
+        if _SCRIPT_DIR not in sys.path:
+            sys.path.insert(0, _SCRIPT_DIR)
+        import quota_ledger as _quota_ledger
+    except Exception:
+        _quota_ledger = None
 except Exception:
     _quota_ledger = None
 

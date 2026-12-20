@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-pool"
+version = "0.1.0"
+description = "High-concurrency headless agent orchestrator (10-100+ parallel workers), live Raft Sketch monitor, and W3C DTCG design token system."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [
+  { name = "Weigao Chen" },
+]
+keywords = [
+  "ai-agents",
+  "orchestration",
+  "cli",
+  "concurrency",
+  "code-audit",
+  "kimi",
+  "qoder",
+  "raft-sketch",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: System :: Monitoring",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/chenweigao/agent-pool"
+Repository = "https://github.com/chenweigao/agent-pool"
+Issues = "https://github.com/chenweigao/agent-pool/issues"
+
+[project.scripts]
+agent-pool = "agent_pool_pkg.agent_pool:main"
+agent-pool-delta = "agent_pool_pkg.agent_pool_delta:main"
+agent-pool-monitor = "agent_pool_pkg.monitor.monitor:main"
+
+[tool.setuptools]
+packages = ["agent_pool_pkg", "agent_pool_pkg.monitor"]
+package-dir = { "agent_pool_pkg" = "scripts", "agent_pool_pkg.monitor" = "monitor" }
+
+[tool.setuptools.package-data]
+"agent_pool_pkg.monitor" = ["ui.html"]

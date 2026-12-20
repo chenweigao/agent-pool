@@ -47,6 +47,16 @@ Interactive agent sessions (IDE chats, ACP threads, desktop tabs) are great for 
 
 ## Quick Start
 
+### Install (One-Line, Zero Python Dependencies)
+
+```bash
+uv tool install git+https://github.com/chenweigao/agent-pool
+# or: pipx install git+https://github.com/chenweigao/agent-pool
+# or from a local checkout: pip install --no-deps .
+```
+
+This exposes three CLI entry points: `agent-pool`, `agent-pool-delta`, and `agent-pool-monitor`. (Direct checkout scripts `python3 scripts/agent_pool.py` and `python3 monitor/monitor.py` also continue to work without installation.)
+
 ### Requirements
 
 - Python `3.11+` (zero external Python dependencies for core CLI & monitor; `pytest` for tests)
@@ -56,14 +66,14 @@ Interactive agent sessions (IDE chats, ACP threads, desktop tabs) are great for 
 ### 1. Probe & Check Environment
 
 ```bash
-python3 scripts/agent_pool.py doctor --backend all
-python3 scripts/agent_pool.py models
+agent-pool doctor --backend all
+agent-pool models
 ```
 
 ### 2. Run a High-Concurrency Read-Only Audit Wave
 
 ```bash
-python3 scripts/agent_pool.py run \
+agent-pool run \
   --model-pool "kimi/openai/gpt-4.1,kimi/anthropic/claude-sonnet-4,qoder/auto" \
   --pool-strategy cascade \
   --bucket-max-tasks "qoder/auto=120" \
@@ -78,7 +88,7 @@ python3 scripts/agent_pool.py run \
 ### 3. Fan Out Isolated Parallel Fixes (Worktree + Anti-Cheat + Verify Loop)
 
 ```bash
-python3 scripts/agent_pool.py run \
+agent-pool run \
   --backend kimi --model openai/gpt-4.1 \
   --tasks /tmp/fix_tasks.json \
   --worktree auto --patch-dir /tmp/patches \
@@ -92,9 +102,9 @@ python3 scripts/agent_pool.py run \
 ### 4. Retry, Merge, Deduplicate & Compound Memory
 
 ```bash
-python3 scripts/agent_pool.py status --report /tmp/pool_report.json
-python3 scripts/agent_pool.py retry --report /tmp/pool_report.json --in-place --concurrency 16
-python3 scripts/agent_pool.py merge \
+agent-pool status --report /tmp/pool_report.json
+agent-pool retry --report /tmp/pool_report.json --in-place --concurrency 16
+agent-pool merge \
   --report /tmp/pool_report.json \
   --dedup \
   --memory ~/.config/agent-pool/memory.jsonl \
@@ -103,14 +113,14 @@ python3 scripts/agent_pool.py merge \
   --out /tmp/clean_findings.json
 
 # Harvest Wave-2 review verdicts & synthesize AGENTS.md guardrails
-python3 scripts/agent_pool.py memory ingest --store ~/.config/agent-pool/memory.jsonl --verdicts /tmp/verified.json --repo-dir /path/to/repo
-python3 scripts/agent_pool.py memory digest --store ~/.config/agent-pool/memory.jsonl --agents-md-snippet --out /tmp/memory_digest.md
+agent-pool memory ingest --store ~/.config/agent-pool/memory.jsonl --verdicts /tmp/verified.json --repo-dir /path/to/repo
+agent-pool memory digest --store ~/.config/agent-pool/memory.jsonl --agents-md-snippet --out /tmp/memory_digest.md
 ```
 
 ### 5. Launch the Live Raft Sketch Monitor
 
 ```bash
-python3 monitor/monitor.py --host 127.0.0.1 --port 8130
+agent-pool-monitor --host 127.0.0.1 --port 8130
 # Open http://127.0.0.1:8130/
 ```
 
@@ -153,6 +163,7 @@ This repository co-releases our open-source **Raft Sketch** design token system 
 ├── README.md                         # English overview
 ├── README_ZH.md                      # 简体中文说明
 ├── SKILL.md                          # Agent Skill for agent-pool orchestration
+├── pyproject.toml                    # Zero-dependency PEP 621 packaging & CLI entry points
 ├── LICENSE                           # MIT License
 ├── scripts/
 │   ├── agent_pool.py                 # Core orchestrator, AIMD scheduler & 0ms retry proxy
