@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-audit:
+    name: Syntax, Unit Tests & Zero-Leak Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest
+        run: python3 -m pip install --upgrade pip pytest
+
+      - name: Python syntax check
+        run: python3 -m py_compile scripts/*.py monitor/monitor.py tests/test_agent_pool.py
+
+      - name: Run unit tests
+        env:
+          OMP_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+        run: pytest -q tests/test_agent_pool.py
+
+      - name: Zero-leak audit on tracked files
+        run: |
+          python3 - <<'PY'
+          import re
+          import subprocess
+          import sys
+
+          files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          binary_exts = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".woff", ".woff2", ".ttf", ".pdf")
+
+          path_rules = [
+              ("runtime_state_file", re.compile(r"(?:^|/)(?:pools\.json|quota_ledger\.json|quota_ledger\.lock|memory\.jsonl|\.env|.*\.secret)$", re.I)),
+          ]
+          content_rules = [
+              ("personal_home_path", re.compile(r"(?:^|[^A-Za-z0-9_])/(?:home|Users)/(?!user\b|runner\b|dev\b|example\b)[A-Za-z0-9._-]+/")),
+              ("internal_corp_domain", re.compile(r"[A-Za-z0-9.-]+(?:-inc" + r"\.com|\.corp\.|\.internal\b)", re.I)),
+              ("private_key_block", re.compile(r"-----BEGIN " + r"(?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----")),
+              ("hardcoded_secret_token", re.compile(r"\b(?:sk-[A-Za-z0-9]{24,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b")),
+          ]
+
+          violations = []
+          for rel in files:
+              for rule_name, rx in path_rules:
+                  if rx.search(rel):
+                      violations.append((rel, 0, rule_name, rel))
+              if rel.lower().endswith(binary_exts):
+                  continue
+              try:
+                  text = open(rel, encoding="utf-8").read()
+              except UnicodeDecodeError:
+                  continue
+              for lineno, line in enumerate(text.splitlines(), 1):
+                  for rule_name, rx in content_rules:
+                      if rx.search(line):
+                          violations.append((rel, lineno, rule_name, line.strip()[:120]))
+
+          if violations:
+              for rel, lineno, rule_name, snippet in violations:
+                  print(f"::error file={rel},line={max(1, lineno)}::[{rule_name}] {snippet}")
+              print(f"Zero-leak audit failed with {len(violations)} violation(s).", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Zero-leak audit passed across {len(files)} tracked files.")
+          PY

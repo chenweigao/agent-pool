@@ -6,6 +6,11 @@
 
 [English](./README.md) · [简体中文](./README_ZH.md) · [Agent Skill](./SKILL.md) · [Raft Sketch 设计系统](./skills/raft-sketch-design/README.md)
 
+[![CI](https://img.shields.io/github/actions/workflow/status/chenweigao/agent-pool/ci.yml?branch=main&style=flat-square&label=CI&labelColor=141111)](https://github.com/chenweigao/agent-pool/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-f8d848.svg?style=flat-square&labelColor=141111)](./LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-5ccfe6.svg?style=flat-square&labelColor=141111)](#快速上手)
+[![Design Tokens: W3C DTCG](https://img.shields.io/badge/Tokens-W3C%20DTCG-a6df62.svg?style=flat-square&labelColor=141111)](./design/raft-sketch.tokens.json)
+
 </div>
 
 ![Agent Pool High-Concurrency Orchestration Architecture](./docs/images/agent-pool-architecture.svg)
@@ -70,6 +75,18 @@ python3 scripts/agent_pool.py run \
 python3 monitor/monitor.py --host 127.0.0.1 --port 8130
 # 浏览器访问 http://127.0.0.1:8130/
 ```
+
+---
+
+## 实时 Raft Sketch 监控台预览
+
+零外链 CDN 的三栏式实时遥测控制台（`monitor/monitor.py` + `monitor/ui.html`），原生支持 `/proc` 活跃池自动发现、15 分钟吞吐与并发 SVG 趋势线、90% 级联配额水位条，以及右侧任务明细与 `.stream.log` 实时日志检查抽屉，内置 **Raft Sketch** 亮色纸面与深色炭黑绘图板双主题：
+
+### 亮色模式 · Warm Architectural Paper
+![Agent Pool 实时 Raft Sketch 监控台 — 亮色模式](./docs/images/monitor-light.png)
+
+### 深色模式 · Warm Charcoal Drafting Board
+![Agent Pool 实时 Raft Sketch 监控台 — 深色模式](./docs/images/monitor-dark.png)
 
 ---
 

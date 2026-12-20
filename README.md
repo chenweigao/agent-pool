@@ -6,6 +6,7 @@
 
 [English](./README.md) · [简体中文](./README_ZH.md) · [Agent Skill](./SKILL.md) · [Raft Sketch Design System](./skills/raft-sketch-design/README.md)
 
+[![CI](https://img.shields.io/github/actions/workflow/status/chenweigao/agent-pool/ci.yml?branch=main&style=flat-square&label=CI&labelColor=141111)](https://github.com/chenweigao/agent-pool/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-f8d848.svg?style=flat-square&labelColor=141111)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-5ccfe6.svg?style=flat-square&labelColor=141111)](#quick-start)
 [![Design Tokens: W3C DTCG](https://img.shields.io/badge/Tokens-W3C%20DTCG-a6df62.svg?style=flat-square&labelColor=141111)](./design/raft-sketch.tokens.json)
@@ -112,6 +113,18 @@ python3 scripts/agent_pool.py memory digest --store ~/.config/agent-pool/memory.
 python3 monitor/monitor.py --host 127.0.0.1 --port 8130
 # Open http://127.0.0.1:8130/
 ```
+
+---
+
+## Live Raft Sketch Monitor
+
+Zero-CDN 3-pane telemetry console (`monitor/monitor.py` + `monitor/ui.html`) featuring `/proc` auto-discovery, 15-minute throughput & concurrency SVG sparklines, 90% cascade quota bars, and a slide-out task inspector with live `.stream.log` tailing — built on the **Raft Sketch** Warm Architectural Paper (Light) and Warm Charcoal Drafting Board (Dark) themes:
+
+### Light Mode · Warm Architectural Paper
+![Agent Pool Live Raft Sketch Monitor — Light Mode](./docs/images/monitor-light.png)
+
+### Dark Mode · Warm Charcoal Drafting Board
+![Agent Pool Live Raft Sketch Monitor — Dark Mode](./docs/images/monitor-dark.png)
 
 ---
 

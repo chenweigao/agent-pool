@@ -1055,7 +1055,7 @@ html.dark .qbar-mark { background: var(--raft-yellow); }
       </div>
       <div class="raft-rail-actions">
         <button type="button" class="raft-btn primary sm" style="flex:1" id="syncAllBtn" onclick="syncProvider('all', this)">同步全部额度</button>
-        <button type="button" class="raft-btn sm" id="themeBtn" onclick="toggleTheme()" title="切换纸张亮色 / 炭黑绘图板深色">🌙</button>
+        <button type="button" class="raft-btn sm" id="themeBtn" onclick="toggleTheme()" title="切换纸张亮色 / 炭黑绘图板深色" aria-label="切换明暗主题"></button>
       </div>
     </div>
   </aside>
@@ -1072,7 +1072,7 @@ html.dark .qbar-mark { background: var(--raft-yellow); }
       </div>
       <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
         <span class="raft-sticker muted" id="mobileHostPill">—</span>
-        <button type="button" class="raft-btn sm" id="mobileThemeBtn" onclick="toggleTheme()">🌙</button>
+        <button type="button" class="raft-btn sm" id="mobileThemeBtn" onclick="toggleTheme()" aria-label="切换明暗主题"></button>
       </div>
     </div>
 
@@ -1252,19 +1252,21 @@ async function copyText(txt, label = '已复制') {
 }
 
 /* Theme (blogv2 Light Paper default + Warm Charcoal .dark) */
+const ICON_MOON = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 9.8A5.5 5.5 0 0 1 6.2 2.8a5.5 5.5 0 1 0 7 7Z"/></svg>';
+const ICON_SUN = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/></svg>';
 function initTheme() {
   const saved = localStorage.getItem('ap_blogv2_theme') || 'light';
   document.documentElement.classList.toggle('dark', saved === 'dark');
-  const icon = saved === 'dark' ? '☀️' : '🌙';
-  $('#themeBtn').textContent = icon;
-  $('#mobileThemeBtn').textContent = icon;
+  const icon = saved === 'dark' ? ICON_SUN : ICON_MOON;
+  $('#themeBtn').innerHTML = icon;
+  $('#mobileThemeBtn').innerHTML = icon;
 }
 function toggleTheme() {
   const isDark = document.documentElement.classList.toggle('dark');
   localStorage.setItem('ap_blogv2_theme', isDark ? 'dark' : 'light');
-  const icon = isDark ? '☀️' : '🌙';
-  $('#themeBtn').textContent = icon;
-  $('#mobileThemeBtn').textContent = icon;
+  const icon = isDark ? ICON_SUN : ICON_MOON;
+  $('#themeBtn').innerHTML = icon;
+  $('#mobileThemeBtn').innerHTML = icon;
 }
 initTheme();
 
