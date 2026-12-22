@@ -29,14 +29,14 @@ jobs:
         run: python3 -m pip install --upgrade pip pytest
 
       - name: Python syntax check
-        run: python3 -m py_compile scripts/*.py monitor/*.py tests/test_agent_pool.py
+        run: python3 -m py_compile scripts/*.py monitor/*.py tests/*.py
 
       - name: Run unit tests
         env:
           OMP_NUM_THREADS: "1"
           MKL_NUM_THREADS: "1"
           OPENBLAS_NUM_THREADS: "1"
-        run: pytest -q tests/test_agent_pool.py
+        run: pytest -q tests
 
       - name: Packaging & CLI smoke check (non-editable wheel)
         run: |

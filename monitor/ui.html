@@ -199,7 +199,7 @@ body.is-resizing, body.is-resizing * { user-select: none !important; cursor: col
   border: 1.5px solid #141111;
   flex-shrink: 0;
 }
-.raft-dot.pulse { animation: raftPulse 1.9s ease-in-out infinite; }
+#liveDot.pulse { animation: raftPulse 1.9s ease-in-out infinite; }
 .raft-dot.bad { background: var(--raft-coral); }
 .raft-dot.idle { background: var(--raft-muted-fill); }
 @keyframes raftPulse { 50% { opacity: 0.45; } }
@@ -295,7 +295,7 @@ body.is-resizing, body.is-resizing * { user-select: none !important; cursor: col
 .raft-rail-pool-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; }
 .raft-rail-pool-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .raft-rail-mini-bar { height: 4px; border-radius: 3px; background: var(--raft-muted-fill); border: 1px solid var(--raft-seam); overflow: hidden; }
-.raft-rail-mini-fill { height: 100%; background: var(--raft-lime); transition: width 0.3s; }
+.raft-rail-mini-fill { display: block; height: 100%; background: var(--raft-lime); transition: width 0.3s; }
 .raft-rail-pool-sub { font-family: var(--font-mono); font-size: 10.5px; color: var(--raft-ink-muted); display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
 .raft-rail-empty { font-size: 11.5px; color: var(--raft-ink-muted); padding: 6px; }
 
@@ -407,7 +407,7 @@ body.is-resizing, body.is-resizing * { user-select: none !important; cursor: col
 
 .raft-topbar-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .raft-search {
-  width: 180px;
+  width: 190px;
   height: 29px;
   padding: 0 9px;
   border-radius: var(--raft-r-chip);
@@ -417,9 +417,9 @@ body.is-resizing, body.is-resizing * { user-select: none !important; cursor: col
   font-size: 12px;
   font-family: var(--font-mono);
   outline: none;
-  transition: width 160ms ease, border-color 120ms ease, background-color 120ms ease;
+  transition: border-color 120ms ease, background-color 120ms ease;
 }
-.raft-search:focus { border-color: var(--raft-line); background: var(--raft-yellow-soft); width: 224px; }
+.raft-search:focus { border-color: var(--raft-line); background: var(--raft-yellow-soft); }
 .raft-clock { font-family: var(--font-mono); font-size: 11px; color: var(--raft-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .raft-content {
@@ -565,7 +565,7 @@ body.is-resizing, body.is-resizing * { user-select: none !important; cursor: col
 .cq-row:hover { background: var(--raft-yellow-soft); }
 .cq-name { font-family: var(--font-mono); font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--raft-ink-soft); }
 .cq-bar { position: relative; height: 7px; border-radius: 3px; background: var(--raft-muted-fill); border: 1px solid var(--raft-seam); overflow: visible; }
-.cq-fill { height: 100%; border-radius: 2px; background: var(--raft-lime); transition: width 0.3s; }
+.cq-fill { display: block; height: 100%; border-radius: 2px; background: var(--raft-lime); transition: width 0.3s; }
 .cq-fill.warn { background: var(--raft-orange); }
 .cq-fill.bad { background: var(--raft-coral); }
 .cq-fill.neutral { background: var(--raft-lavender); }
@@ -584,12 +584,14 @@ body.is-resizing, body.is-resizing * { user-select: none !important; cursor: col
   background: var(--raft-canvas);
   border: 1.5px solid var(--raft-line);
   border-radius: var(--raft-r-card);
-  box-shadow: var(--raft-shadow-sm);
   padding: 13px 15px;
   min-width: 0;
+  overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 330px;
   transition: box-shadow 120ms ease, border-color 120ms ease;
 }
-.pcard:hover { box-shadow: var(--raft-shadow-md); }
+.pcard:hover { box-shadow: var(--raft-shadow-sm); }
 .pcard.selected { box-shadow: 4px 4px 0 var(--raft-yellow), 4px 4px 0 1.5px #141111; }
 .pcard-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pcard-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
@@ -633,7 +635,7 @@ body.is-resizing, body.is-resizing * { user-select: none !important; cursor: col
 .seg.ok { background: var(--raft-lime); }
 .seg.skip { background: var(--raft-seam); }
 .seg.fail { background: var(--raft-coral); }
-.seg.run { background: var(--raft-cyan); animation: raftPulse 1.6s infinite; }
+.seg.run { background: var(--raft-cyan); }
 
 .meta { color: var(--raft-ink-muted); font-size: 11.5px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; font-family: var(--font-mono); }
 .meta i { color: var(--raft-seam); font-style: normal; }
@@ -884,11 +886,11 @@ html.dark .qbar-mark { background: var(--raft-yellow); }
 .d-task-row.active { border-color: var(--raft-line); background: var(--raft-cyan-soft); font-weight: 700; }
 .d-st-dot { width: 7.5px; height: 7.5px; border-radius: 50%; border: 1px solid #141111; flex-shrink: 0; }
 .d-st-dot.ok { background: var(--raft-lime); }
-.d-st-dot.run { background: var(--raft-cyan); animation: raftPulse 1.4s infinite; }
+.d-st-dot.run { background: var(--raft-cyan); }
 .d-st-dot.fail { background: var(--raft-coral); }
 .d-st-dot.skip { background: var(--raft-muted-fill); }
-.d-tid { font-family: var(--font-mono); font-size: 11px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.d-terr { font-size: 10.5px; color: var(--raft-red-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+.d-tid { display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-terr { display: block; font-size: 10.5px; color: var(--raft-red-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
 .d-tmeta { font-family: var(--font-mono); font-size: 10.5px; color: var(--raft-ink-muted); white-space: nowrap; }
 
 /* blogv2 Code-block style log viewer filling remaining drawer height */
@@ -972,6 +974,30 @@ html.dark .qbar-mark { background: var(--raft-yellow); }
 }
 .raft-toast.show { opacity: 1; transform: translateY(0); }
 
+/* Keyboard access, bounded off-screen rendering, and quiet live updates */
+:where(button, a, input, textarea, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--raft-ink);
+  outline-offset: 2px;
+}
+.raft-rail-pool, .pcard-title-wrap, .cq-row, .d-task-row, .task {
+  appearance: none;
+  font-family: inherit;
+  color: inherit;
+  text-align: left;
+}
+.raft-rail-pool { width: 100%; }
+.pcard-title-wrap { border: 0; background: transparent; padding: 0; }
+.cq-row { width: 100%; border: 0; background: transparent; }
+.d-task-row { width: 100%; content-visibility: auto; contain-intrinsic-size: auto 38px; }
+.task { appearance: none; }
+.frow { content-visibility: auto; contain-intrinsic-size: auto 43px; }
+.frow:focus-visible { background: var(--raft-yellow-soft); }
+.hist-scope { font-family: var(--font-mono); font-size: 10.5px; font-weight: 400; color: var(--raft-ink-muted); }
+.d-list-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-family: var(--font-mono); font-size: 10.5px; color: var(--raft-ink-muted); }
+.raft-drawer:focus { outline: none; }
+.theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
+.raft-btn.sm { min-height: 28px; }
+
 @media (max-width: 1220px) {
   .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .overview-split { grid-template-columns: 1fr; }
@@ -989,11 +1015,25 @@ html.dark .qbar-mark { background: var(--raft-yellow); }
   .raft-shell { grid-template-columns: 1fr; }
   .raft-rail { display: none; }
   .raft-mobile-nav { display: flex; }
-  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .raft-topbar { height: auto; min-height: 52px; padding: 8px 12px; flex-wrap: wrap; }
+  .raft-topbar-left, .raft-topbar-right { width: 100%; }
+  .raft-topbar-right { min-width: 0; }
+  .raft-search { width: auto; min-width: 0; flex: 1; }
+  #updated { display: none; }
+  .raft-content { padding: 12px 12px 32px; }
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpi { padding: 9px 10px; }
   .pool-grid { grid-template-columns: 1fr; }
   .raft-route-pill { display: none; }
-  .frow { grid-template-columns: 1fr auto auto; }
+  .frow { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; }
+  .fname { grid-column: 1; grid-row: 1; }
+  .fnum { grid-column: 1; grid-row: 2; }
+  .frow > .raft-sticker { grid-column: 2; grid-row: 1; }
+  .frow > .raft-btn { grid-column: 2; grid-row: 2; }
   .fbar, .ftime { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 </style>
 </head>
@@ -1082,9 +1122,9 @@ html.dark .qbar-mark { background: var(--raft-yellow); }
         <button type="button" class="raft-route-pill" id="routePill" onclick="setView('quotas')" title="点击查看完整 6 级路由与额度校准">—</button>
       </div>
       <div class="raft-topbar-right">
-        <input class="raft-search" id="searchInput" type="search" placeholder="筛选池 / 任务 (/)" oninput="onSearchInput()">
-        <button type="button" class="raft-btn sm" id="pauseBtn" onclick="togglePause()">暂停</button>
-        <button type="button" class="raft-btn sm" onclick="tick(true)" title="立即刷新">↻</button>
+        <input class="raft-search" id="searchInput" type="search" placeholder="筛选池 / 任务 (/)" aria-label="筛选当前池、最近历史与在跑任务" oninput="onSearchInput()">
+        <button type="button" class="raft-btn sm" id="pauseBtn" onclick="togglePause()" aria-pressed="false">暂停</button>
+        <button type="button" class="raft-btn sm" id="refreshBtn" onclick="tick(true)" title="立即刷新" aria-label="立即刷新">↻</button>
         <span class="raft-clock" id="updated">—</span>
         <span class="raft-sticker yellow" id="cd" style="min-width:32px;justify-content:center">5s</span>
       </div>
@@ -1092,7 +1132,7 @@ html.dark .qbar-mark { background: var(--raft-yellow); }
 
     <div class="raft-content">
       <div class="raft-content-inner">
-        <div id="banner" class="raft-banner hidden"></div>
+        <div id="banner" class="raft-banner hidden" role="alert"></div>
 
         <!-- 1. Compact KPI Strip -->
         <section id="secStats" class="kpi-grid"></section>
@@ -1125,7 +1165,7 @@ html.dark .qbar-mark { background: var(--raft-yellow); }
         <!-- 5. History Table -->
         <div id="wrapHistory">
           <div class="sec-head">
-            <div class="sec-title">历史记录 <span class="raft-sticker muted" id="histSectionCnt">0</span></div>
+            <div class="sec-title">历史记录 <span class="raft-sticker muted" id="histSectionCnt">0</span><span class="hist-scope" id="histScope"></span></div>
             <div class="sec-tabs" id="histFilterTabs">
               <button type="button" class="sec-tab active" data-hf="all" onclick="setHistFilter('all')">全部</button>
               <button type="button" class="sec-tab" data-hf="ok" onclick="setHistFilter('ok')">全成功</button>
@@ -1143,7 +1183,7 @@ html.dark .qbar-mark { background: var(--raft-yellow); }
   <div class="raft-resizer" id="drawerResizer" title="拖动调整抽屉宽度"></div>
 
   <!-- Right Slide-out Inspector Drawer -->
-  <aside class="raft-drawer" id="drawer">
+  <aside class="raft-drawer" id="drawer" tabindex="-1" aria-label="池任务检查器">
     <div class="raft-drawer-head">
       <div style="min-width:0;display:flex;align-items:center;gap:8px">
         <span class="raft-drawer-title" id="drawerTitle">池详情</span>
@@ -1175,30 +1215,56 @@ html.dark .qbar-mark { background: var(--raft-yellow); }
   </div>
 </div>
 
-<div class="raft-toast" id="toast"></div>
+<div class="raft-toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const REFRESH = 5000;
+const _htmlCache = new WeakMap();
+const _poolCardCache = new Map();
+const _finishedRowCache = new Map();
 let nextAt = Date.now() + REFRESH;
 let paused = false;
+let refreshing = false;
 let currentView = 'overview';
 let histFilter = 'all';
 let searchQuery = '';
+let searchRenderTimer = null;
 let lastData = null;
 let selectedReport = null;
 let selectedTaskId = null;
 let drawerTaskFilter = 'all';
+let drawerTaskLimit = 150;
 let drawerDetail = null;
+let drawerRequestId = 0;
+let logRequestId = 0;
 let lastLogRaw = '';
 let logErrorsOnly = false;
 let logExpanded = false;
 let logFollow = true;
 let _calProvider = null;
 let _quotaProviders = {};
+let _drawerReturnFocus = null;
+let _calReturnFocus = null;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const jsArg = value => esc(JSON.stringify(String(value ?? '')));
+function setHTML(target, html) {
+  const el = typeof target === 'string' ? $(target) : target;
+  if (!el || _htmlCache.get(el) === html) return;
+  el.innerHTML = html;
+  _htmlCache.set(el, html);
+}
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 const fmtNum = n => n == null ? '—' : Number(n).toLocaleString('en-US');
 function fmtCompact(n) {
   if (n == null || isNaN(n)) return '0';
@@ -1254,19 +1320,24 @@ async function copyText(txt, label = '已复制') {
 /* Theme (blogv2 Light Paper default + Warm Charcoal .dark) */
 const ICON_MOON = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 9.8A5.5 5.5 0 0 1 6.2 2.8a5.5 5.5 0 1 0 7 7Z"/></svg>';
 const ICON_SUN = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/></svg>';
+function syncThemeButtons(isDark) {
+  for (const btn of [$('#themeBtn'), $('#mobileThemeBtn')]) {
+    btn.innerHTML = isDark ? ICON_SUN : ICON_MOON;
+    btn.setAttribute('aria-label', isDark ? '切换到亮色主题' : '切换到深色主题');
+    btn.setAttribute('aria-pressed', String(isDark));
+  }
+}
 function initTheme() {
   const saved = localStorage.getItem('ap_blogv2_theme') || 'light';
   document.documentElement.classList.toggle('dark', saved === 'dark');
-  const icon = saved === 'dark' ? ICON_SUN : ICON_MOON;
-  $('#themeBtn').innerHTML = icon;
-  $('#mobileThemeBtn').innerHTML = icon;
+  syncThemeButtons(saved === 'dark');
 }
 function toggleTheme() {
+  document.documentElement.classList.add('theme-switching');
   const isDark = document.documentElement.classList.toggle('dark');
   localStorage.setItem('ap_blogv2_theme', isDark ? 'dark' : 'light');
-  const icon = isDark ? ICON_SUN : ICON_MOON;
-  $('#themeBtn').innerHTML = icon;
-  $('#mobileThemeBtn').innerHTML = icon;
+  syncThemeButtons(isDark);
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('theme-switching')));
 }
 initTheme();
 
@@ -1305,32 +1376,64 @@ const VIEW_TITLES = {
 };
 function setView(v) {
   currentView = v;
-  $$('.raft-nav-item[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
-  $$('[data-mview]').forEach(b => b.classList.toggle('active', b.dataset.mview === v));
+  $$('.raft-nav-item[data-view]').forEach(b => {
+    const active = b.dataset.view === v;
+    b.classList.toggle('active', active);
+    if (active) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  $$('[data-mview]').forEach(b => {
+    const active = b.dataset.mview === v;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
   $('#pageTitle').textContent = VIEW_TITLES[v] || v;
   $('#secStats').classList.toggle('hidden', v !== 'overview');
   $('#secOverviewSplit').classList.toggle('hidden', v !== 'overview');
   $('#wrapLive').classList.toggle('hidden', v !== 'overview' && v !== 'live');
   $('#wrapQuotas').classList.toggle('hidden', v !== 'quotas');
   $('#wrapHistory').classList.toggle('hidden', v !== 'overview' && v !== 'history');
+  if (lastData) render(lastData);
 }
 function setHistFilter(f) {
   histFilter = f;
-  $$('#histFilterTabs .sec-tab').forEach(b => b.classList.toggle('active', b.dataset.hf === f));
+  $$('#histFilterTabs .sec-tab').forEach(b => {
+    const active = b.dataset.hf === f;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
   if (lastData) renderPools(lastData);
 }
 function onSearchInput() {
   searchQuery = ($('#searchInput').value || '').trim().toLowerCase();
-  if (lastData) renderPools(lastData);
+  clearTimeout(searchRenderTimer);
+  searchRenderTimer = setTimeout(() => { if (lastData) renderPools(lastData); }, 80);
 }
 function togglePause() {
   paused = !paused;
   $('#pauseBtn').textContent = paused ? '恢复' : '暂停';
   $('#pauseBtn').classList.toggle('active', paused);
+  $('#pauseBtn').setAttribute('aria-pressed', String(paused));
   if (!paused) tick(true);
 }
 
 document.addEventListener('keydown', e => {
+  const visibleModal = $('.modal-bg:not(.hidden)');
+  if (e.key === 'Tab' && visibleModal) {
+    const focusable = Array.from(visibleModal.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+    const first = focusable[0], last = focusable[focusable.length - 1];
+    if (!first) return;
+    if (e.shiftKey && (document.activeElement === first || !visibleModal.contains(document.activeElement))) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault(); first.focus();
+    }
+    return;
+  }
+  const roleButton = e.target.closest ? e.target.closest('[role="button"]') : null;
+  if (roleButton && e.target === roleButton && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault(); roleButton.click(); return;
+  }
   if (e.key === 'Escape') {
     if (_calProvider != null) closeCal();
 
@@ -1417,13 +1520,13 @@ function renderStats(t) {
     : (t.tool_calls ? fmtCompact(t.tool_calls) + ' tools' : '等待采样');
   const r429 = t.retries_429 || 0;
   const rErr = (t.retries_5xx || 0) + (t.retries_net || 0);
-  $('#secStats').innerHTML =
+  setHTML('#secStats',
     kpiCard('Live Pools', fmtNum(t.pools_live), fmtNum(t.pools_finished) + ' 个历史记录', t.pools_live ? 'green' : '', 'tone-lime') +
     kpiCard('Progress', fmtNum(t.done) + ' <span class="of">/ ' + fmtNum(t.total) + '</span>', `${pct}% · 实跑 ${fmtNum(okRun)} + 跳过 ${fmtNum(t.skipped)}`, '', '') +
     kpiCard('In-Flight', fmtNum(t.in_flight_count), provStr, t.in_flight_count ? 'blue' : '', 'tone-cyan') +
     kpiCard('Throughput', t.rate_per_min ? t.rate_per_min.toFixed(1) + ' <span class="of">/min</span>' : '—', `排队 ${fmtNum(t.pending)} · 失败 ${fmtNum(t.fail)}`, t.fail ? 'red' : (t.rate_per_min ? 'green' : ''), t.fail ? 'tone-coral' : 'tone-lime') +
     kpiCard('Tokens', tokVal, tokSub, '', 'tone-lavender') +
-    kpiCard('Proxy 429', fmtCompact(r429), rErr ? `5xx/net ${fmtCompact(rErr)}` : '5xx=0 · net=0', rErr ? 'amber' : '', rErr ? 'tone-orange' : 'tone-lavender');
+    kpiCard('Proxy 429', fmtCompact(r429), rErr ? `5xx/net ${fmtCompact(rErr)}` : '5xx=0 · net=0', rErr ? 'amber' : '', rErr ? 'tone-orange' : 'tone-lavender'));
 }
 
 function renderSparkline(series, t, host) {
@@ -1447,7 +1550,7 @@ function renderSparkline(series, t, host) {
   }
   const peakRate = pts.length ? Math.max(...pts.map(p => p.rate || 0)) : 0;
   const peakInf = pts.length ? Math.max(...pts.map(p => p.in_flight || 0)) : 0;
-  $('#secSpark').innerHTML = `
+  setHTML('#secSpark', `
     <div class="panel-head">
       <span class="panel-title">15 分钟吞吐 & 并发趋势</span>
       <span class="spark-legend">
@@ -1461,19 +1564,19 @@ function renderSparkline(series, t, host) {
       <span>峰值并发 <b>${fmtNum(peakInf)}</b></span>
       <span>Host Load <b>${host ? host.load1.toFixed(1) + '/' + host.load5.toFixed(1) : '—'}</b></span>
       <span>Cache <b>${t.cache_hit_pct != null ? t.cache_hit_pct + '%' : '—'}</b></span>
-    </div>`;
+    </div>`);
 }
 
 function renderCompactQuotas(q) {
   const el = $('#secCompactQuotas');
-  if (!q || !q.providers) { el.innerHTML = '<div class="empty">无配额数据</div>'; return; }
+  if (!q || !q.providers) { setHTML(el, '<div class="empty">无配额数据</div>'); return; }
   const P = q.providers;
   const rows = [];
   for (const [key, , label] of ROUTE_ORDER) {
     const p = P[key];
     if (!p) continue;
     const rem = p.remaining_pct;
-    const sw = p.switch_pct || 90;
+    const sw = p.switch_pct ?? 90;
     const swRem = Math.max(0, 100 - sw);
     let w = 0, tone = '', pctTxt = '—';
     if (rem != null) {
@@ -1485,14 +1588,14 @@ function renderCompactQuotas(q) {
       tone = 'neutral';
       pctTxt = p.effective_used > 0 ? fmtCompact(p.effective_used) : '未限';
     }
-    const mark = (rem != null && sw > 0 && sw < 100) ? `<div class="qbar-mark" style="left:${swRem}%"></div>` : '';
-    rows.push(`<div class="cq-row" onclick="openCal('${esc(key)}')" title="点击校准 ${esc(key)}">
+    const mark = (rem != null && sw > 0 && sw < 100) ? `<span class="qbar-mark" style="left:${swRem}%"></span>` : '';
+    rows.push(`<button type="button" class="cq-row" onclick="openCal(${jsArg(key)})" title="点击校准 ${esc(key)}">
       <span class="cq-name">${esc(label)}</span>
-      <div class="cq-bar"><div class="cq-fill ${tone}" style="width:${w.toFixed(1)}%"></div>${mark}</div>
+      <span class="cq-bar"><span class="cq-fill ${tone}" style="width:${w.toFixed(1)}%"></span>${mark}</span>
       <span class="cq-pct ${tone || (rem == null ? 'muted' : '')}">${pctTxt}</span>
-    </div>`);
+    </button>`);
   }
-  el.innerHTML = `
+  setHTML(el, `
     <div class="panel-head">
       <span class="panel-title">配额水位速览 <span class="raft-sticker yellow">90% 切换</span></span>
       <div style="display:flex;gap:5px">
@@ -1500,7 +1603,7 @@ function renderCompactQuotas(q) {
         <button type="button" class="raft-btn sm" onclick="setView('quotas')">完整管理 →</button>
       </div>
     </div>
-    <div class="cq-list">${rows.join('')}</div>`;
+    <div class="cq-list">${rows.join('')}</div>`);
 }
 
 function progressBar(v) {
@@ -1557,15 +1660,15 @@ function poolCard(v) {
     const idle = Number(t.idle_s || 0);
     const cls = idle >= 180 ? 'idle-bad' : (idle >= 60 ? 'idle-warn' : '');
     const idleHtml = idle >= 60 ? `<span class="idle-pill">idle ${fmtDur(idle)}</span>` : '';
-    return `<span class="task ${cls}" onclick="event.stopPropagation();openDrawer('${esc(v.report)}','${esc(t.id)}')" title="点击查看实时日志 · ${esc(t.backend + '/' + t.model)} · att=${esc(t.attempt || 1)} · idle=${fmtDur(idle)}"><span class="mtag">${esc(shortModel(t.model))}</span>${esc(t.id)}<em>${fmtDur(t.elapsed_s)}</em>${idleHtml}</span>`;
+    return `<button type="button" class="task ${cls}" onclick="event.stopPropagation();openDrawer(${jsArg(v.report)},${jsArg(t.id)})" title="点击查看实时日志 · ${esc(t.backend + '/' + t.model)} · att=${esc(t.attempt || 1)} · idle=${fmtDur(idle)}"><span class="mtag">${esc(shortModel(t.model))}</span>${esc(t.id)}<em>${fmtDur(t.elapsed_s)}</em>${idleHtml}</button>`;
   }).join('');
-  const more = sortedTasks.length > SHOW_MAX ? `<span class="task more" onclick="event.stopPropagation();openDrawer('${esc(v.report)}')">+${sortedTasks.length - SHOW_MAX} 查看全部</span>` : '';
+  const more = sortedTasks.length > SHOW_MAX ? `<button type="button" class="task more" onclick="event.stopPropagation();openDrawer(${jsArg(v.report)})">+${sortedTasks.length - SHOW_MAX} 查看全部</button>` : '';
 
   const meta = [
     v.concurrency_requested != null ? `并发 ${v.concurrency_requested}${v.concurrency_final != null && v.concurrency_final !== v.concurrency_requested ? '→' + v.concurrency_final : ''}` : null,
     v.wall_s != null ? `已跑 ${fmtDur(v.wall_s)}` : null,
     v.live && v.eta_s != null ? `<span class="hi">ETA ${fmtDur(v.eta_s)}</span>` : null,
-    v.latency_p50_s ? `p50 ${fmtDur(v.latency_p50_s)} · p95 ${fmtDur(v.latency_p95_s)}` : null,
+    v.latency_p50_s != null ? `p50 ${fmtDur(v.latency_p50_s)} · p95 ${fmtDur(v.latency_p95_s)}` : null,
     v.input_tokens ? `tok ${fmtCompact(v.input_tokens)}/${fmtCompact(v.output_tokens)}${v.cache_hit_pct != null ? ' (' + v.cache_hit_pct + '%c)' : ''}` : null,
     v.tool_calls ? `${fmtCompact(v.tool_calls)} tools` : null,
   ].filter(Boolean).map(x => `<span>${x}</span>`).join('<i>·</i>');
@@ -1573,12 +1676,12 @@ function poolCard(v) {
   const sel = selectedReport === v.report ? 'selected' : '';
   return `<article class="pcard ${sel}">
     <div class="pcard-head">
-      <div class="pcard-title-wrap" onclick="openDrawer('${esc(v.report)}')">
+      <button type="button" class="pcard-title-wrap" onclick="openDrawer(${jsArg(v.report)})">
         <span class="raft-dot ${v.live ? 'pulse' : 'idle'}"></span>
-        <div class="pcard-title" title="${esc(v.label)}">${esc(v.label)}</div>
-      </div>
+        <span class="pcard-title" title="${esc(v.label)}">${esc(v.label)}</span>
+      </button>
       <div class="pcard-actions">
-        <button type="button" class="raft-btn sm cyan" onclick="openDrawer('${esc(v.report)}')">日志 / 明细</button>
+        <button type="button" class="raft-btn sm cyan" onclick="openDrawer(${jsArg(v.report)})">日志 / 明细</button>
         <span class="raft-sticker ${badgeCls}">${esc(badgeTxt)}</span>
       </div>
     </div>
@@ -1593,7 +1696,7 @@ function poolCard(v) {
         <span>在跑 <b class="${v.in_flight_count ? 'blue' : ''}">${fmtNum(v.in_flight_count)}</b></span>
         <span>排队 <b>${fmtNum(v.pending)}</b></span>
       </div>
-      <span class="stat-line-rate">${v.rate_per_min ? v.rate_per_min.toFixed(1) + '/min' : ''}</span>
+      <span class="stat-line-rate">${v.rate_per_min != null ? v.rate_per_min.toFixed(1) + '/min' : '—'}</span>
     </div>
     ${progressBar(v)}
     <div class="meta">${meta}</div>
@@ -1605,38 +1708,49 @@ function poolCard(v) {
 }
 
 function finRow(v) {
-  const pct = v.total ? Math.round(v.done / v.total * 100) : 0;
+  const pct = v.total ? Math.round(v.done / v.total * 100) : null;
   const stTxt = v.fail ? fmtNum(v.fail) + ' FAIL' : (v.stale ? 'STALE' : 'DONE');
   const stCls = v.fail ? 'coral' : (v.stale ? 'orange' : 'lime');
   const sel = selectedReport === v.report ? 'selected' : '';
-  return `<div class="frow ${sel}" onclick="openDrawer('${esc(v.report)}')">
+  return `<div class="frow ${sel}" role="button" tabindex="0" aria-label="查看 ${esc(v.label)} 的任务明细" onclick="openDrawer(${jsArg(v.report)})">
     <span class="fname" title="${esc(v.report)}">${esc(v.label)}</span>
     <span class="fbar">${progressBar(v)}</span>
-    <span class="fnum">${fmtNum(v.done)}/${fmtNum(v.total)} · ${pct}%${v.patches_count ? ' · ' + v.patches_count + 'p' : ''}</span>
+    <span class="fnum">${fmtNum(v.done)}/${fmtNum(v.total)} · ${pct == null ? '—' : pct + '%'}${v.patches_count ? ' · ' + v.patches_count + 'p' : ''}</span>
     <span class="raft-sticker ${stCls}">${stTxt}</span>
     <span class="ftime">${fmtClock(v.updated_at)}</span>
-    <button type="button" class="raft-btn sm danger" title="从历史列表移除（不删磁盘报告）" onclick="event.stopPropagation();removePool('${esc(v.report)}')">移除</button>
+    <button type="button" class="raft-btn sm danger" title="从历史列表移除（不删磁盘报告）" onclick="event.stopPropagation();removePool(${jsArg(v.report)})">移除</button>
   </div>`;
+}
+
+function cachedPoolHtml(cache, v, renderer) {
+  if (v.updated_at == null) return renderer(v);
+  const signature = [v.updated_at, v.live, v.total, v.done, v.ok, v.skipped, v.fail, v.in_flight_count, v.wall_s, v.patches_count, v.status, v.stale, selectedReport === v.report].join('|');
+  const cached = cache.get(v.report);
+  if (cached && cached[0] === signature) return cached[1];
+  const html = renderer(v);
+  if (cache.size > 1000) cache.clear();
+  cache.set(v.report, [signature, html]);
+  return html;
 }
 
 function renderRailPools(live) {
   $('#railLiveHint').textContent = live.length ? `${live.length} LIVE` : '';
   if (!live.length) {
-    $('#railPools').innerHTML = '<div class="raft-rail-empty">当前无运行中的池</div>';
+    setHTML('#railPools', '<div class="raft-rail-empty">当前无运行中的池</div>');
     return;
   }
-  $('#railPools').innerHTML = live.map(v => {
-    const pct = v.total ? Math.round(v.done / v.total * 100) : 0;
+  setHTML('#railPools', live.map(v => {
+    const pct = v.total ? Math.round(v.done / v.total * 100) : null;
     const sel = selectedReport === v.report ? 'selected' : '';
-    return `<div class="raft-rail-pool ${sel}" onclick="openDrawer('${esc(v.report)}')">
-      <div class="raft-rail-pool-top">
+    return `<button type="button" class="raft-rail-pool ${sel}" onclick="openDrawer(${jsArg(v.report)})">
+      <span class="raft-rail-pool-top">
         <span class="raft-rail-pool-name" title="${esc(v.label)}">${esc(v.label)}</span>
-        <span class="raft-sticker yellow">${pct}%</span>
-      </div>
-      <div class="raft-rail-mini-bar"><div class="raft-rail-mini-fill" style="width:${pct}%"></div></div>
-      <div class="raft-rail-pool-sub"><span>${fmtNum(v.done)}/${fmtNum(v.total)}</span><span>${v.in_flight_count} run${v.eta_s ? ' · ' + fmtDur(v.eta_s) : ''}</span></div>
-    </div>`;
-  }).join('');
+        <span class="raft-sticker yellow">${pct == null ? '—' : pct + '%'}</span>
+      </span>
+      <span class="raft-rail-mini-bar"><span class="raft-rail-mini-fill" style="width:${pct || 0}%"></span></span>
+      <span class="raft-rail-pool-sub"><span>${fmtNum(v.done)}/${fmtNum(v.total)}</span><span>${v.in_flight_count} run${v.eta_s != null ? ' · ' + fmtDur(v.eta_s) : ''}</span></span>
+    </button>`;
+  }).join(''));
 }
 
 function windowMeta(win, p) {
@@ -1657,7 +1771,7 @@ function fmtResetText(p) {
 }
 function quotaSubRow(pname, p, subtitle) {
   const remPct = p.remaining_pct;
-  const sw = p.switch_pct || 90;
+  const sw = p.switch_pct ?? 90;
   const swRem = Math.max(0, 100 - sw);
   let remHtml = '', barW = 0, tone = '';
   if (remPct != null) {
@@ -1687,7 +1801,7 @@ function quotaSubRow(pname, p, subtitle) {
   const markHtml = (remPct != null && sw > 0 && sw < 100) ? `<div class="qbar-mark" style="left:${swRem}%" title="剩余 ${swRem}%（已用 ${sw}%）自动切换"></div>` : '';
   return `<div class="qrow">
     <div class="qrow-top">
-      <div class="qrow-name">${esc(subtitle)} <button type="button" class="qcal" onclick="openCal('${esc(pname)}')">校准</button></div>
+      <div class="qrow-name">${esc(subtitle)} <button type="button" class="qcal" onclick="openCal(${jsArg(pname)})">校准</button></div>
       ${remHtml}
     </div>
     <div class="qbar-wrap"><div class="qbar-fill ${tone}" style="width:${barW.toFixed(1)}%"></div>${markHtml}</div>
@@ -1696,7 +1810,7 @@ function quotaSubRow(pname, p, subtitle) {
 }
 function renderQuotas(q) {
   const el = $('#quotas');
-  if (!q || !q.providers) { _quotaProviders = {}; el.innerHTML = ''; return; }
+  if (!q || !q.providers) { _quotaProviders = {}; setHTML(el, ''); return; }
   _quotaProviders = q.providers;
   const P = q.providers, syncSt = q.sync_status || {}, cards = [];
 
@@ -1744,7 +1858,7 @@ function renderQuotas(q) {
       <div class="qrows">${rows.join('')}</div>
     </div>`);
   }
-  el.innerHTML = cards.join('');
+  setHTML(el, cards.join(''));
 }
 
 function matchesSearch(v) {
@@ -1756,8 +1870,9 @@ function matchesSearch(v) {
 function renderPools(d) {
   const allLive = d.pools.filter(p => p.live);
   const allFin = d.pools.filter(p => !p.live);
+  const finishedTotal = d.totals.pools_finished ?? allFin.length;
   $('#navLiveCnt').textContent = allLive.length;
-  $('#navFinCnt').textContent = allFin.length;
+  $('#navFinCnt').textContent = finishedTotal;
   renderRailPools(allLive);
 
   const live = allLive.filter(matchesSearch);
@@ -1771,16 +1886,30 @@ function renderPools(d) {
 
   $('#liveSectionCnt').textContent = live.length;
   $('#histSectionCnt').textContent = fin.length;
-  $('#live').innerHTML = live.map(poolCard).join('') || '<div class="empty">当前没有运行中的 agent-pool 任务</div>';
-  $('#finished').innerHTML = fin.map(finRow).join('') || '<div class="empty" style="border:none">当前筛选条件下无历史记录</div>';
+  $('#histScope').textContent = allFin.length
+    ? `最近 ${allFin.length} / 共 ${finishedTotal}${fin.length !== allFin.length ? ` · 筛选 ${fin.length}` : ''}`
+    : '';
+  if (currentView === 'overview' || currentView === 'live') {
+    const emptyLive = allLive.length && !searchQuery ? '当前筛选条件下无运行池' : (searchQuery ? '没有匹配的池或在跑任务' : '当前没有运行中的 agent-pool 任务');
+    setHTML('#live', live.map(v => cachedPoolHtml(_poolCardCache, v, poolCard)).join('') || `<div class="empty">${emptyLive}</div>`);
+  }
+  if (currentView === 'overview' || currentView === 'history') {
+    setHTML('#finished', fin.map(v => cachedPoolHtml(_finishedRowCache, v, finRow)).join('') || '<div class="empty" style="border:none">当前筛选条件下无历史记录</div>');
+  }
 }
 
 /* Right Slide-out Inspector Drawer */
 async function openDrawer(reportPath, taskId = null) {
+  _drawerReturnFocus = document.activeElement;
   selectedReport = reportPath;
   selectedTaskId = taskId;
+  drawerTaskLimit = 150;
+  drawerDetail = null;
   lastLogRaw = '';
+  logRequestId += 1;
   $('#shell').classList.add('drawer-open');
+  setHTML('#drawerBody', '<div class="empty">正在读取池详情…</div>');
+  $('#drawer').focus({ preventScroll: true });
   if (lastData) renderPools(lastData);
   await refreshDrawer();
 }
@@ -1788,24 +1917,49 @@ function closeDrawer() {
   selectedReport = null;
   selectedTaskId = null;
   drawerDetail = null;
+  drawerRequestId += 1;
+  logRequestId += 1;
   lastLogRaw = '';
   logExpanded = false;
   $('#shell').classList.remove('drawer-open');
   if (lastData) renderPools(lastData);
+  const focusTarget = _drawerReturnFocus && _drawerReturnFocus.isConnected ? _drawerReturnFocus : $('#searchInput');
+  if (focusTarget) focusTarget.focus({ preventScroll: true });
+  _drawerReturnFocus = null;
 }
 async function refreshDrawer() {
   if (!selectedReport) return;
+  const report = selectedReport;
+  const requestId = ++drawerRequestId;
+  const params = new URLSearchParams({
+    report,
+    state: drawerTaskFilter,
+    offset: '0',
+    limit: String(drawerTaskLimit),
+  });
   try {
-    const r = await fetch('/api/pool/detail?report=' + encodeURIComponent(selectedReport), { cache: 'no-store' });
+    const r = await fetchWithTimeout('/api/pool/detail?' + params.toString(), { cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    drawerDetail = await r.json();
+    const detail = await r.json();
+    if (requestId !== drawerRequestId || report !== selectedReport) return;
+    drawerDetail = detail;
     renderDrawer();
     if (selectedTaskId) await loadTaskLog(selectedTaskId, true);
   } catch (e) {
-    $('#drawerBody').innerHTML = `<div class="empty">无法读取池详情：${esc(e)}</div>`;
+    if (requestId === drawerRequestId && report === selectedReport) {
+      setHTML('#drawerBody', `<div class="empty">无法读取池详情：${esc(e)}</div>`);
+    }
   }
 }
-function setDrawerTaskFilter(f) { drawerTaskFilter = f; renderDrawer(); }
+async function setDrawerTaskFilter(f) {
+  drawerTaskFilter = f;
+  drawerTaskLimit = 150;
+  await refreshDrawer();
+}
+async function loadMoreTasks() {
+  drawerTaskLimit += 150;
+  await refreshDrawer();
+}
 function toggleLogErrorsOnly() { logErrorsOnly = !logErrorsOnly; applyLogDisplay(); renderDrawerButtons(); }
 function toggleLogExpanded() { logExpanded = !logExpanded; renderDrawer(); applyLogDisplay(); }
 function toggleLogFollow() { logFollow = !logFollow; renderDrawerButtons(); if (logFollow) scrollLogBottom(); }
@@ -1830,9 +1984,9 @@ function applyLogDisplay() {
 }
 function renderDrawerButtons() {
   const bErr = $('#btnLogErr'), bExp = $('#btnLogExp'), bFol = $('#btnLogFol');
-  if (bErr) bErr.classList.toggle('active', logErrorsOnly);
-  if (bExp) { bExp.classList.toggle('active', logExpanded); bExp.textContent = logExpanded ? '还原分屏' : '放大日志'; }
-  if (bFol) bFol.classList.toggle('active', logFollow);
+  if (bErr) { bErr.classList.toggle('active', logErrorsOnly); bErr.setAttribute('aria-pressed', String(logErrorsOnly)); }
+  if (bExp) { bExp.classList.toggle('active', logExpanded); bExp.setAttribute('aria-pressed', String(logExpanded)); bExp.textContent = logExpanded ? '还原分屏' : '放大日志'; }
+  if (bFol) { bFol.classList.toggle('active', logFollow); bFol.setAttribute('aria-pressed', String(logFollow)); }
 }
 
 function renderDrawer() {
@@ -1844,41 +1998,45 @@ function renderDrawer() {
   b.textContent = d.live ? 'LIVE' : (d.stale ? 'STALE' : (d.status || 'DONE').toUpperCase());
 
   const tasks = d.tasks || [];
-  const filtered = tasks.filter(t => {
-    if (drawerTaskFilter === 'run') return t.state === 'running';
-    if (drawerTaskFilter === 'fail') return t.state === 'fail';
-    if (drawerTaskFilter === 'ok') return t.state === 'ok';
-    return true;
-  });
-  const cntRun = tasks.filter(t => t.state === 'running').length;
-  const cntFail = tasks.filter(t => t.state === 'fail').length;
-  const cntOk = tasks.filter(t => t.state === 'ok').length;
+  const counts = d.task_counts || {
+    all: tasks.length,
+    running: tasks.filter(t => t.state === 'running').length,
+    fail: tasks.filter(t => t.state === 'fail').length,
+    ok: tasks.filter(t => t.state === 'ok').length,
+    skip: tasks.filter(t => t.state === 'skip').length,
+  };
+  const cntRun = counts.running || 0;
+  const cntFail = counts.fail || 0;
+  const cntOk = counts.ok || 0;
+  const tasksTotal = d.tasks_total ?? (drawerTaskFilter === 'all' ? counts.all : counts[drawerTaskFilter]) ?? tasks.length;
+  const taskOffset = d.tasks_offset || 0;
+  const taskRange = tasks.length ? `${taskOffset + 1}–${taskOffset + tasks.length} / 共 ${tasksTotal}` : `0 / 共 ${tasksTotal}`;
 
   const retryCmd = d.retry_cmd || '';
-  const listHtml = filtered.slice(0, 150).map(t => {
+  const listHtml = tasks.map(t => {
     const stCls = t.state === 'running' ? 'run' : (t.state === 'fail' ? 'fail' : (t.state === 'skip' ? 'skip' : 'ok'));
     const act = selectedTaskId === t.id ? 'active' : '';
-    return `<div class="d-task-row ${act}" onclick="loadTaskLog('${esc(t.id)}')">
+    return `<button type="button" class="d-task-row ${act}" onclick="loadTaskLog(${jsArg(t.id)})">
       <span class="d-st-dot ${stCls}"></span>
-      <div style="min-width:0">
-        <div class="d-tid">${esc(t.id)}${t.patch ? ' <span class="raft-sticker lime" style="padding:0 4px;font-size:9px">patch</span>' : ''}</div>
-        ${t.error ? `<div class="d-terr" title="${esc(t.error)}">${esc(t.error)}</div>` : ''}
-      </div>
+      <span style="min-width:0">
+        <span class="d-tid">${esc(t.id)}${t.patch ? ' <span class="raft-sticker lime" style="padding:0 4px;font-size:10px">patch</span>' : ''}</span>
+        ${t.error ? `<span class="d-terr" title="${esc(t.error)}">${esc(t.error)}</span>` : ''}
+      </span>
       <span class="d-tmeta">${esc(shortModel(t.model || ''))}</span>
       <span class="d-tmeta">${fmtDur(t.elapsed_s)}</span>
-    </div>`;
+    </button>`;
   }).join('') || '<div class="raft-rail-empty">当前筛选下无任务</div>';
 
-  $('#drawerBody').innerHTML = `
+  setHTML('#drawerBody', `
     <div class="d-box">
       <div class="d-box-head" style="margin-bottom:5px">
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(d.report)}">${esc(trimPath(d.report_short || d.report, 48))}</span>
         <span class="raft-sticker yellow">${fmtNum(d.done)}/${fmtNum(d.total)}</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">
-        <button type="button" class="raft-btn sm" onclick="copyText('${esc(d.report)}','已复制报告路径')">复制报告路径</button>
-        ${retryCmd ? `<button type="button" class="raft-btn sm primary" onclick="copyText(${JSON.stringify(retryCmd)},'已复制失败重跑命令')">复制 Retry (${cntFail})</button>` : ''}
-        ${!d.live ? `<button type="button" class="raft-btn sm danger" onclick="removePool('${esc(d.report)}')">移除记录</button>` : ''}
+        <button type="button" class="raft-btn sm" onclick="copyText(${jsArg(d.report)},'已复制报告路径')">复制报告路径</button>
+        ${retryCmd ? `<button type="button" class="raft-btn sm primary" onclick="copyText(${jsArg(retryCmd)},'已复制失败重跑命令')">复制 Retry (${cntFail})</button>` : ''}
+        ${!d.live ? `<button type="button" class="raft-btn sm danger" onclick="removePool(${jsArg(d.report)})">移除记录</button>` : ''}
       </div>
     </div>
 
@@ -1886,32 +2044,36 @@ function renderDrawer() {
       <div class="d-box-head">
         <span>任务明细（点击看日志）</span>
         <div class="sec-tabs">
-          <button type="button" class="sec-tab ${drawerTaskFilter === 'all' ? 'active' : ''}" onclick="setDrawerTaskFilter('all')">全部 ${tasks.length}</button>
-          <button type="button" class="sec-tab ${drawerTaskFilter === 'run' ? 'active' : ''}" onclick="setDrawerTaskFilter('run')">在跑 ${cntRun}</button>
-          <button type="button" class="sec-tab ${drawerTaskFilter === 'fail' ? 'active' : ''}" onclick="setDrawerTaskFilter('fail')">失败 ${cntFail}</button>
-          <button type="button" class="sec-tab ${drawerTaskFilter === 'ok' ? 'active' : ''}" onclick="setDrawerTaskFilter('ok')">成功 ${cntOk}</button>
+          <button type="button" class="sec-tab ${drawerTaskFilter === 'all' ? 'active' : ''}" aria-pressed="${drawerTaskFilter === 'all'}" onclick="setDrawerTaskFilter('all')">全部 ${counts.all || 0}</button>
+          <button type="button" class="sec-tab ${drawerTaskFilter === 'running' ? 'active' : ''}" aria-pressed="${drawerTaskFilter === 'running'}" onclick="setDrawerTaskFilter('running')">在跑 ${cntRun}</button>
+          <button type="button" class="sec-tab ${drawerTaskFilter === 'fail' ? 'active' : ''}" aria-pressed="${drawerTaskFilter === 'fail'}" onclick="setDrawerTaskFilter('fail')">失败 ${cntFail}</button>
+          <button type="button" class="sec-tab ${drawerTaskFilter === 'ok' ? 'active' : ''}" aria-pressed="${drawerTaskFilter === 'ok'}" onclick="setDrawerTaskFilter('ok')">成功 ${cntOk}</button>
         </div>
       </div>
       <div class="d-task-list">${listHtml}</div>
+      <div class="d-list-foot"><span>显示 ${taskRange} 条</span>${d.has_more ? '<button type="button" class="raft-btn sm" onclick="loadMoreTasks()">再加载 150 条</button>' : ''}</div>
     </div>`}
 
     <div class="d-box log-grow">
       <div class="d-box-head">
         <span id="logHeader" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">日志 ${selectedTaskId ? '· ' + esc(selectedTaskId) : ''}</span>
         <div class="d-log-controls">
-          <button type="button" class="raft-btn sm ${logErrorsOnly ? 'active' : ''}" id="btnLogErr" onclick="toggleLogErrorsOnly()">仅看报错</button>
-          <button type="button" class="raft-btn sm ${logExpanded ? 'active' : ''}" id="btnLogExp" onclick="toggleLogExpanded()">${logExpanded ? '还原分屏' : '放大日志'}</button>
-          <button type="button" class="raft-btn sm ${logFollow ? 'active' : ''}" id="btnLogFol" onclick="toggleLogFollow()">Follow</button>
-          ${selectedTaskId ? `<button type="button" class="raft-btn sm cyan" onclick="loadTaskLog('${esc(selectedTaskId)}')">↻</button>` : ''}
+          <button type="button" class="raft-btn sm ${logErrorsOnly ? 'active' : ''}" id="btnLogErr" aria-pressed="${logErrorsOnly}" onclick="toggleLogErrorsOnly()">仅看报错</button>
+          <button type="button" class="raft-btn sm ${logExpanded ? 'active' : ''}" id="btnLogExp" aria-pressed="${logExpanded}" onclick="toggleLogExpanded()">${logExpanded ? '还原分屏' : '放大日志'}</button>
+          <button type="button" class="raft-btn sm ${logFollow ? 'active' : ''}" id="btnLogFol" aria-pressed="${logFollow}" onclick="toggleLogFollow()">Follow</button>
+          ${selectedTaskId ? `<button type="button" class="raft-btn sm cyan" aria-label="刷新当前日志" onclick="loadTaskLog(${jsArg(selectedTaskId)})">↻</button>` : ''}
         </div>
       </div>
       <pre class="d-log" id="taskLogPre">${selectedTaskId ? '正在加载日志…' : '点击左侧任务胶囊或上方任务行，阅读格式化后的实时 stream.log 输出。'}</pre>
     </div>
-  `;
+  `);
   applyLogDisplay();
 }
 
 async function loadTaskLog(taskId, silent = false) {
+  if (!selectedReport) return;
+  const report = selectedReport;
+  const requestId = ++logRequestId;
   selectedTaskId = taskId;
   $$('.d-task-row').forEach(el => {
     const tidEl = el.querySelector('.d-tid');
@@ -1922,9 +2084,10 @@ async function loadTaskLog(taskId, silent = false) {
   const pre = $('#taskLogPre');
   if (pre && !silent) pre.textContent = '加载中…';
   try {
-    const url = '/api/pool/task-log?report=' + encodeURIComponent(selectedReport) + '&task_id=' + encodeURIComponent(taskId) + '&lines=180';
-    const r = await fetch(url, { cache: 'no-store' });
+    const url = '/api/pool/task-log?report=' + encodeURIComponent(report) + '&task_id=' + encodeURIComponent(taskId) + '&lines=180';
+    const r = await fetchWithTimeout(url, { cache: 'no-store' });
     const d = await r.json();
+    if (requestId !== logRequestId || report !== selectedReport || taskId !== selectedTaskId) return;
     if (!r.ok || !d.ok) {
       lastLogRaw = '';
       if (pre) pre.textContent = d.error || '暂无日志文件';
@@ -1934,7 +2097,7 @@ async function loadTaskLog(taskId, silent = false) {
     lastLogRaw = d.tail || '(日志文件为空)';
     applyLogDisplay();
   } catch (e) {
-    if (pre) pre.textContent = '读取日志失败: ' + e;
+    if (requestId === logRequestId && report === selectedReport && pre) pre.textContent = '读取日志失败: ' + e;
   }
 }
 
@@ -1973,9 +2136,17 @@ function openCal(pname) {
   $('#calUsed').value = '';
   $('#calLimit').value = '';
   $('#calSwitch').value = p.switch_pct != null ? p.switch_pct : '';
+  _calReturnFocus = document.activeElement;
   $('#calModal').classList.remove('hidden');
+  requestAnimationFrame(() => $('#calUsedPct').focus());
 }
-function closeCal() { $('#calModal').classList.add('hidden'); _calProvider = null; }
+function closeCal() {
+  const wasOpen = !$('#calModal').classList.contains('hidden');
+  $('#calModal').classList.add('hidden');
+  _calProvider = null;
+  if (wasOpen && _calReturnFocus && _calReturnFocus.isConnected) _calReturnFocus.focus();
+  _calReturnFocus = null;
+}
 async function syncProvider(pname, btn) {
   const prev = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
@@ -2010,36 +2181,47 @@ async function saveCal() {
 
 function render(d) {
   lastData = d;
-  renderStats(d.totals);
-  renderSparkline(d.series, d.totals, d.host);
-  renderCompactQuotas(d.quota);
+  _quotaProviders = (d.quota && d.quota.providers) || {};
   renderHost(d.host);
   renderRouteIndicators(d.quota);
-  renderQuotas(d.quota);
+  if (currentView === 'overview') {
+    renderStats(d.totals);
+    renderSparkline(d.series, d.totals, d.host);
+    renderCompactQuotas(d.quota);
+  }
+  if (currentView === 'quotas') renderQuotas(d.quota);
   renderPools(d);
   $('#updated').textContent = fmtClock(d.now);
   document.title = `Agent Pool · ${d.totals.done}/${d.totals.total} · ${d.totals.in_flight_count} 在跑`;
 }
 async function tick(force = false) {
-  if (paused && !force) return;
+  if ((paused && !force) || refreshing || (!force && document.hidden)) return;
+  refreshing = true;
+  $('#refreshBtn').disabled = true;
+  $('#cd').textContent = '…';
   try {
-    const r = await fetch('/api/pools', { cache: 'no-store' });
+    const r = await fetchWithTimeout('/api/pools', { cache: 'no-store' });
     if (!r.ok) throw new Error(r.status);
     render(await r.json());
     $('#banner').classList.add('hidden');
     $('#liveDot').classList.remove('bad');
     if (selectedReport) await refreshDrawer();
   } catch (e) {
-    $('#banner').textContent = '监控服务连接失败，自动重试中…';
+    const stale = lastData ? `，当前显示 ${fmtClock(lastData.now)} 的数据` : '';
+    $('#banner').textContent = `监控服务连接失败${stale}，自动重试中…`;
     $('#banner').classList.remove('hidden');
     $('#liveDot').classList.add('bad');
+  } finally {
+    refreshing = false;
+    $('#refreshBtn').disabled = false;
+    nextAt = Date.now() + REFRESH;
   }
-  nextAt = Date.now() + REFRESH;
 }
 setInterval(() => {
-  $('#cd').textContent = paused ? '暂停' : Math.max(0, Math.ceil((nextAt - Date.now()) / 1000)) + 's';
+  $('#cd').textContent = paused ? '暂停' : (refreshing ? '…' : Math.max(0, Math.ceil((nextAt - Date.now()) / 1000)) + 's');
 }, 1000);
 setInterval(() => tick(false), REFRESH);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !paused) tick(true); });
 tick(true);
 </script>
 </body>

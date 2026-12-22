@@ -176,7 +176,9 @@ This repository co-releases our open-source **Raft Sketch** design token system 
 ├── design/                           # Self-contained Raft Sketch token bundle
 ├── skills/raft-sketch-design/        # Portable Agent Skill + Outer-B/Card-A sketchify CLI
 ├── docs/images/                      # Hand-drawn Outer-B + Card-A architecture figures
-└── tests/test_agent_pool.py          # Unit test suite (48 tests)
+└── tests/
+    ├── test_agent_pool.py            # CLI unit tests
+    └── test_monitor.py               # Monitor scaling & pagination tests
 ```
 
 ## Development & Testing
