@@ -53,12 +53,18 @@ GENERIC_STEMS = {"pool_report", "report", "pool"}
 GENERIC_DIRS = {"scratch", "logs", "out", "output", "results"}
 RETENTION_S = 30 * 86400
 FINISHED_LIMIT = 50
+DETAIL_PAGE_LIMIT = 150
+COLLECT_CACHE_TTL_S = 2.0
 WINDOW_S = 600.0
 QUOTA_SYNC_INTERVAL_S = 300.0
 _SAFE_TASK_ID_RE = re.compile(r"^[A-Za-z0-9._:@-]{1,160}$")
 
 _lock = threading.Lock()
 _registry = {}
+_history_view_cache = {}
+_collect_lock = threading.Lock()
+_collect_cache_at = 0.0
+_collect_cache_data = None
 _throughput_history = collections.defaultdict(lambda: collections.deque(maxlen=180))
 _global_series = collections.deque(maxlen=180)
 _sync_status = {
@@ -471,11 +477,16 @@ def _resolve_log_dir(report_path, report_data):
     return None
 
 
-def build_pool_detail(report_path):
+def build_pool_detail(report_path, state="all", offset=0, limit=None):
     with _lock:
         meta = _registry.get(report_path)
     if meta is None:
         return None
+    if state not in ("all", "running", "fail", "ok", "skip"):
+        raise ValueError(f"unsupported task state: {state}")
+    offset = max(0, int(offset))
+    if limit is not None:
+        limit = max(1, min(500, int(limit)))
     procs, _ = scan_processes()
     live = report_path in procs
     r = read_report(report_path) or {}
@@ -483,14 +494,21 @@ def build_pool_detail(report_path):
     stale = (not live) and (raw_status == "running")
 
     tasks = []
+    task_counts = {"all": 0, "running": 0, "fail": 0, "ok": 0, "skip": 0}
     seen_ids = set()
+
+    def add_task(task):
+        tasks.append(task)
+        task_counts["all"] += 1
+        task_counts[task["state"]] += 1
+
     if live:
         for w in r.get("in_flight") or []:
             tid = str(w.get("id") or "")
             if not tid:
                 continue
             seen_ids.add(tid)
-            tasks.append({
+            add_task({
                 "id": tid,
                 "state": "running",
                 "elapsed_s": w.get("elapsed_s"),
@@ -502,19 +520,16 @@ def build_pool_detail(report_path):
                 "patch": False,
             })
 
-    fail_cnt = 0
     for x in r.get("results") or []:
         tid = str(x.get("id") or "")
         if not tid or tid in seen_ids:
             continue
         ok = bool(x.get("ok"))
         skipped = bool(x.get("skipped"))
-        state = "skip" if skipped else ("ok" if ok else "fail")
-        if state == "fail":
-            fail_cnt += 1
-        tasks.append({
+        task_state = "skip" if skipped else ("ok" if ok else "fail")
+        add_task({
             "id": tid,
-            "state": state,
+            "state": task_state,
             "elapsed_s": x.get("elapsed_s") or x.get("wall_s"),
             "attempt": x.get("attempts") or x.get("attempt") or 1,
             "backend": x.get("backend") or "",
@@ -526,9 +541,12 @@ def build_pool_detail(report_path):
     # Sort: running first (longest elapsed), then fail, then ok, then skip
     rank = {"running": 0, "fail": 1, "ok": 2, "skip": 3}
     tasks.sort(key=lambda t: (rank.get(t["state"], 9), -(float(t.get("elapsed_s") or 0))))
+    filtered = tasks if state == "all" else [t for t in tasks if t["state"] == state]
+    tasks_total = len(filtered)
+    page = filtered[offset:] if limit is None else filtered[offset:offset + limit]
 
     retry_cmd = ""
-    if fail_cnt > 0:
+    if task_counts["fail"] > 0:
         tasks_file = Path(report_path).parent / "tasks.json"
         if tasks_file.is_file():
             retry_cmd = f"agent-pool retry --model-pool default --report {shlex.quote(report_path)} --tasks {shlex.quote(str(tasks_file))}"
@@ -545,7 +563,11 @@ def build_pool_detail(report_path):
         "total": int(r.get("total") or 0),
         "done": int(r.get("done") or 0),
         "retry_cmd": retry_cmd,
-        "tasks": tasks,
+        "task_counts": task_counts,
+        "tasks_total": tasks_total,
+        "tasks_offset": offset,
+        "has_more": offset + len(page) < tasks_total,
+        "tasks": page,
     }
 
 
@@ -619,7 +641,45 @@ def read_task_log_tail(report_path, task_id, max_lines=140):
 _last_live = None
 
 
-def collect():
+def _report_signature(report_path):
+    try:
+        st = os.stat(report_path)
+        return st.st_mtime_ns, st.st_size
+    except OSError:
+        return None
+
+
+def _recent_history(registry_items, procs):
+    candidates = []
+    for rp, meta in registry_items:
+        if rp in procs:
+            continue
+        signature = _report_signature(rp)
+        mtime_ns = signature[0] if signature is not None else int(
+            (meta.get("last_live_at") or meta.get("first_seen") or 0) * 1e9
+        )
+        candidates.append((mtime_ns, rp, meta, signature))
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[:FINISHED_LIMIT]
+
+
+def _cached_history_view(report_path, meta, signature, now):
+    with _lock:
+        cached = _history_view_cache.get(report_path)
+        if cached is not None and cached[0] == signature:
+            return cached[1]
+    view = build_pool_view(report_path, meta, None, now)
+    with _lock:
+        _history_view_cache[report_path] = (signature, view)
+    return view
+
+
+def _invalidate_collect_cache():
+    global _collect_cache_at
+    _collect_cache_at = 0.0
+
+
+def _collect_fresh():
     global _last_live
     now = time.time()
     procs, worker_procs = scan_processes()
@@ -637,11 +697,15 @@ def collect():
         if changed or live_set != _last_live:
             _last_live = live_set
             save_registry()
-        items = [build_pool_view(rp, meta, procs.get(rp), now) for rp, meta in _registry.items()]
+        registry_items = list(_registry.items())
+        finished_total = sum(1 for rp in _registry if rp not in procs)
 
+    recent_history = _recent_history(registry_items, procs)
+    items = [build_pool_view(rp, meta, procs[rp], now) for rp, meta in registry_items if rp in procs]
+    items.extend(_cached_history_view(rp, meta, signature, now) for _, rp, meta, signature in recent_history)
     items.sort(key=lambda v: (not v["live"], -(v.get("updated_at") or v.get("first_seen") or 0)))
     live_views = [v for v in items if v["live"]]
-    finished = [v for v in items if not v["live"]][:FINISHED_LIMIT]
+    finished = [v for v in items if not v["live"]]
 
     totals = {
         k: sum(v.get(k) or 0 for v in live_views)
@@ -663,7 +727,7 @@ def collect():
         else None
     )
     totals["pools_live"] = len(live_views)
-    totals["pools_finished"] = sum(1 for v in items if not v["live"])
+    totals["pools_finished"] = finished_total
 
     with _lock:
         if not _global_series or (now - _global_series[-1]["ts"]) >= 4.0:
@@ -685,6 +749,21 @@ def collect():
         "quota": quota_snap,
         "pools": live_views + finished,
     }
+
+
+def collect():
+    global _collect_cache_at, _collect_cache_data
+    now = time.monotonic()
+    if _collect_cache_data is not None and now - _collect_cache_at < COLLECT_CACHE_TTL_S:
+        return _collect_cache_data
+    with _collect_lock:
+        now = time.monotonic()
+        if _collect_cache_data is not None and now - _collect_cache_at < COLLECT_CACHE_TTL_S:
+            return _collect_cache_data
+        data = _collect_fresh()
+        _collect_cache_data = data
+        _collect_cache_at = time.monotonic()
+        return data
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -715,7 +794,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/pool/detail":
             rep = (qs.get("report") or [""])[0]
-            detail = build_pool_detail(rep)
+            try:
+                state = (qs.get("state") or ["all"])[0]
+                offset = max(0, int((qs.get("offset") or ["0"])[0]))
+                limit = max(1, min(500, int((qs.get("limit") or [str(DETAIL_PAGE_LIMIT)])[0]))) if "limit" in qs else None
+                detail = build_pool_detail(rep, state=state, offset=offset, limit=limit)
+            except (TypeError, ValueError) as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+                return
             if detail is None:
                 self._send_json(404, {"ok": False, "error": "pool not found"})
                 return
@@ -769,7 +855,9 @@ class Handler(BaseHTTPRequestHandler):
                         self._send_json(404, {"ok": False, "error": "未找到该历史记录"})
                         return
                     del _registry[rep]
+                    _history_view_cache.pop(rep, None)
                     save_registry()
+                _invalidate_collect_cache()
                 self._send_json(200, {"ok": True})
                 return
             except Exception as exc:
@@ -786,6 +874,7 @@ class Handler(BaseHTTPRequestHandler):
                     code = 200 if res["ok"] else 500
                 else:
                     raise ValueError(f"auto-sync not supported for {prov}")
+                _invalidate_collect_cache()
                 self._send_json(code, res)
                 return
             except Exception as exc:
@@ -806,6 +895,7 @@ class Handler(BaseHTTPRequestHandler):
                     remaining_pct=payload.get("remaining_pct"),
                     switch_pct=payload.get("switch_pct"),
                 )
+                _invalidate_collect_cache()
                 self._send_json(200, {"ok": True, "provider": view})
                 return
             except Exception as exc:
