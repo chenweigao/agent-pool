@@ -47,6 +47,21 @@ def test_mixed_success_skip_and_failure_accepted(tmp_path, monkeypatch):
     assert rows == {r["id"]: r for r in results}
 
 
+def test_history_requires_verified_report_and_opt_in(tmp_path, monkeypatch):
+    monkeypatch.setenv('AGENT_POOL_STATE', str(tmp_path))
+    monkeypatch.delenv('AGENT_POOL_MONITOR_HISTORY', raising=False)
+    rows = [dict(id='a', ok=True)]
+    inbox = tmp_path / 'monitor-inbox'
+    run(tmp_path, monkeypatch, receipt(rows), rc=0)
+    assert not inbox.exists()
+    monkeypatch.setenv('AGENT_POOL_MONITOR_HISTORY', '1')
+    with pytest.raises(RuntimeError):
+        run(tmp_path, monkeypatch, receipt(rows, pending=1), rc=0)
+    assert not inbox.exists()
+    run(tmp_path, monkeypatch, receipt(rows), rc=0)
+    assert len(list(inbox.glob('*.json'))) == 1
+
+
 def test_rows_without_skipped_key_accepted(tmp_path, monkeypatch):
     results = [dict(id="a", ok=True), dict(id="b", ok=False, error_kind="TIMEOUT")]
     rows = run(tmp_path, monkeypatch, receipt(results), rc=1)

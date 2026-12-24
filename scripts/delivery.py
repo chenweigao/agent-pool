@@ -181,6 +181,16 @@ def run_pool(folder, tasks, cfg):
         or obj["skipped"] != sum(r.get("skipped", False) for r in rows)
     ):
         raise RuntimeError(f"Incomplete pool: {report}")
+    # An opt-in history receipt survives short waves with no dashboard open.
+    if os.environ.get("AGENT_POOL_MONITOR_HISTORY") == "1":
+        try:
+            if __package__:
+                from .pool_watch import register
+            else:
+                from pool_watch import register
+            register(report)
+        except (ImportError, OSError, ValueError) as exc:
+            print(f"Monitor registration failed: {type(exc).__name__}", file=sys.stderr)
     return {r["id"]: r for r in rows}
 
 

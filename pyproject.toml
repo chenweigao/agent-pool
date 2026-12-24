@@ -47,6 +47,7 @@ Issues = "https://github.com/chenweigao/agent-pool/issues"
 agent-pool = "agent_pool_pkg.agent_pool:main"
 agent-pool-delta = "agent_pool_pkg.agent_pool_delta:main"
 agent-pool-monitor = "agent_pool_pkg.monitor.monitor:main"
+agent-pool-watch = "agent_pool_pkg.pool_watch:main"
 
 [tool.setuptools]
 packages = ["agent_pool_pkg", "agent_pool_pkg.monitor"]

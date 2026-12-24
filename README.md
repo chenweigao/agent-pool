@@ -132,6 +132,20 @@ agent-pool-monitor --host 127.0.0.1 --port 8130
 
 Zero-CDN 3-pane telemetry console (`monitor/monitor.py` + `monitor/ui.html`) featuring `/proc` auto-discovery, 15-minute throughput & concurrency SVG sparklines, 90% cascade quota bars, and a slide-out task inspector with live `.stream.log` tailing — built on the **Raft Sketch** Warm Architectural Paper (Light) and Warm Charcoal Drafting Board (Dark) themes:
 
+### V3 process discovery and completion events
+
+The Linux monitor recognizes the CLI, v3 wrappers and Python `agent_pool.py run` children. `retry` is tracked by its output report, not its input. To preserve short pipeline/tournament waves when no dashboard is open, set `AGENT_POOL_MONITOR_HISTORY=1` on the coordinator. The monitor and workers must use the same local `AGENT_POOL_STATE` directory. Only register trusted reports on a private monitor; history includes ordinary task-detail and log access.
+
+```sh
+agent-pool-watch status /path/to/wave/pool_report.json
+agent-pool-watch register /path/to/wave/pool_report.json
+# Optional: run once per batch, from a separate supervisor on Linux (pidfd).
+agent-pool-watch watch --pid "$coordinator_pid" --cwd "$coordinator_dir" \
+  --receipt "$coordinator_dir/final.json" --run-id "$unique_batch_id" --thread "$T3CODE_THREAD_ID"
+```
+
+`watch` requires a running coordinator with the specified working directory and an authenticated `t3` CLI. It submits one fixed message to the existing thread on exit. A receipt is **not** a passing gate. No worker output, prompt or shell command is included in the message. This is a thread notification, not a native T3 task card. To expose aggregate progress in T3, add the `status` command to the project's scripts. Notifications are claimed once per thread and run ID; check `notifications/` under the state directory for failed or unconfirmed delivery before manually retrying. A delivery marked `submitted` is not proof that the receiving thread completed its work.
+
 ### Light Mode · Warm Architectural Paper
 ![Agent Pool Live Raft Sketch Monitor — Light Mode](./docs/images/monitor-light.png)
 

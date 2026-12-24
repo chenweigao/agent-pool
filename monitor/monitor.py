@@ -160,6 +160,28 @@ def _resolve_report_path(report_arg, pid_str):
         return str(p.resolve())
 
 
+def _pool_command(args):
+    """Match a launcher, not an agent command quoted in a worker prompt."""
+    if not args:
+        return None
+    index = 0
+    if re.fullmatch(r"python(?:\d+(?:\.\d+)?)?", os.path.basename(args[0])):
+        index = 1
+        while index < len(args) and args[index] in ('-B', '-u', '-I', '-s', '-E', '-O'):
+            index += 1
+        if args[index:index + 2] == ['-m', 'agent_pool_pkg.agent_pool']:
+            index += 1
+        elif index >= len(args) or os.path.basename(args[index]) not in (
+            'agent-pool', 'agent-pool-v3', 'agent-pool-local', 'agent_pool.py'
+        ):
+            return None
+    elif os.path.basename(args[0]) not in ('agent-pool', 'agent-pool-v3', 'agent-pool-local', 'agent_pool.py'):
+        return None
+    if index + 1 < len(args) and args[index + 1] in ('run', 'retry'):
+        return index + 1
+    return None
+
+
 def scan_processes():
     """Return (pools_dict, worker_proc_counts)."""
     pools = {}
@@ -168,7 +190,10 @@ def scan_processes():
         if not entry.isdigit():
             continue
         try:
-            raw = Path(f"/proc/{entry}/cmdline").read_bytes()
+            cmdline = Path(f"/proc/{entry}/cmdline")
+            if cmdline.stat().st_uid != os.getuid():
+                continue
+            raw = cmdline.read_bytes()
         except OSError:
             continue
         args = [a.decode("utf-8", "replace") for a in raw.split(b"\0") if a]
@@ -183,11 +208,7 @@ def scan_processes():
         elif base0 == "qodercli":
             worker_procs["qoder"] += 1
 
-        idx = None
-        for i, a in enumerate(args):
-            if os.path.basename(a) == "agent-pool" and i + 1 < len(args) and args[i + 1] in ("run", "retry"):
-                idx = i + 1
-                break
+        idx = _pool_command(args)
         if idx is None:
             continue
         flags = {}
@@ -205,10 +226,22 @@ def scan_processes():
                 else:
                     flags[a[2:]] = True
             i += 1
-        report = flags.get("report")
-        if not report or report is True:
+        report = flags.get("out-report") if args[idx] == 'retry' else None
+        if not report:
+            report = flags.get("report")
+            if not report or report is True:
+                continue
+            if args[idx] == 'retry':
+                source = Path(report)
+                if not source.name:
+                    continue
+                report = str(source.with_name(source.stem + '.retry.json'))
+        if report is True:
             continue
-        report = _resolve_report_path(report, entry)
+        try:
+            report = _resolve_report_path(report, entry)
+        except (OSError, RuntimeError, ValueError):
+            continue
         info = pools.setdefault(report, {"pids": [], "flags": flags})
         info["pids"].append(int(entry))
     return pools, worker_procs
@@ -707,13 +740,41 @@ def recent_outcomes():
     return outcomes
 
 
+def _import_receipts(now):
+    """Drain explicit, local completion receipts even if no dashboard was open."""
+    inbox = Path(os.environ.get('AGENT_POOL_STATE', Path.home() / '.local/state/agent-pool')) / 'monitor-inbox'
+    consumed = []
+    for receipt in inbox.glob('*.json'):
+        try:
+            if receipt.is_symlink() or receipt.stat().st_uid != os.getuid() or receipt.stat().st_size > 8192:
+                continue
+            if not re.fullmatch('[0-9a-f]{64}', receipt.stem):
+                continue
+            data = json.loads(receipt.read_text())
+            path = Path(data['report'])
+            if not path.is_absolute() or path.name != 'pool_report.json' or path.resolve() != path:
+                continue
+            st = path.stat()
+            if not path.is_file() or st.st_uid != os.getuid() or st.st_mtime_ns != data['mtime_ns']:
+                continue
+            if st.st_mtime < now - RETENTION_S:
+                continue
+            rp = str(path)
+            _registry.setdefault(rp, dict(label=make_label(rp), first_seen=st.st_mtime, last_live_at=st.st_mtime))
+            consumed.append(receipt)
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+            continue
+    return consumed
+
+
 def _collect_fresh():
     global _last_live
     now = time.time()
     procs, worker_procs = scan_processes()
     host = collect_host_metrics(worker_procs)
     with _lock:
-        changed = False
+        receipts = _import_receipts(now)
+        changed = bool(receipts)
         for rp in procs:
             meta = _registry.get(rp)
             if meta is None:
@@ -725,6 +786,11 @@ def _collect_fresh():
         if changed or live_set != _last_live:
             _last_live = live_set
             save_registry()
+            for receipt in receipts:
+                try:
+                    receipt.unlink(missing_ok=True)
+                except OSError:
+                    pass
         registry_items = list(_registry.items())
         finished_total = sum(1 for rp in _registry if rp not in procs)
 
