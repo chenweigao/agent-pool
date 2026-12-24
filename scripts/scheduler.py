@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -14,6 +15,9 @@ if __package__:
 else:
     import delivery as d
     import quota_ledger
+
+
+MODEL_ROUTE = re.compile(r"(?:kimi|qoder)/[^,\s]+")
 
 
 class Deferred(Exception):
@@ -29,6 +33,7 @@ def capacity(policy, stage, count, *, reserve=False):
 
     Reconcile reservations only when the provider has reported a newer measurement.
     Estimates are admission bounds, not evidence of billed usage.
+    Every route names one explicit backend/model in delivery.run_pool syntax.
     """
     budget = policy["budget"]
     cap = float(budget.get("cutoff_pct", 90))
@@ -36,6 +41,10 @@ def capacity(policy, stage, count, *, reserve=False):
     price = float(budget["cost_pct"][stage])
     if not (0 < price <= cap <= 100 and 0 <= margin < cap and count > 0):
         raise ValueError("Invalid capacity policy")
+    for route in budget["routes"]:
+        model = route.get("model")
+        if not isinstance(model, str) or not MODEL_ROUTE.fullmatch(model):
+            raise ValueError(f"Route needs one explicit backend/model: {model!r}")
     root = home() / "admissions"
     with d.lock(root / "lock", blocking=True):
         providers = quota_ledger.snapshot()["providers"]
