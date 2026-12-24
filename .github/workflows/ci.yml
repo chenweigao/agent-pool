@@ -46,6 +46,9 @@ jobs:
           cd /tmp
           /tmp/ap-ci-venv/bin/agent-pool --help > /dev/null
           /tmp/ap-ci-venv/bin/agent-pool models > /dev/null
+          /tmp/ap-ci-venv/bin/agent-pool pipeline run --help > /dev/null
+          /tmp/ap-ci-venv/bin/agent-pool evolve --help > /dev/null
+          /tmp/ap-ci-venv/bin/agent-pool land --help > /dev/null
           /tmp/ap-ci-venv/bin/agent-pool-delta --help > /dev/null
           /tmp/ap-ci-venv/bin/agent-pool-monitor --help > /dev/null
           /tmp/ap-ci-venv/bin/python - <<'PY'

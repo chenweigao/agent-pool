@@ -54,12 +54,12 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
 if __package__:
-    from . import checkpoints, delivery, evolution
+    from . import checkpoints, delivery, evolution, pipeline
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import checkpoints, delivery, evolution
+    import checkpoints, delivery, evolution, pipeline
 
-VERSION = "2.7.0"
+VERSION = "3.0.0"
 
 try:
     from . import quota_ledger as _quota_ledger
@@ -2608,6 +2608,8 @@ def _git_repo_root(cwd: str) -> str | None:
         )
         if proc.returncode == 0 and proc.stdout.strip():
             root = Path(proc.stdout.strip()).resolve(strict=True)
+            if ".git" in root.parts:
+                return None
             return str(root) if Path(cwd).resolve(strict=True).is_relative_to(root) else None
     except Exception:
         pass
@@ -3756,6 +3758,18 @@ def execute_task(
                         out_path.unlink()
                     except OSError:
                         pass
+
+            if valid_now and verify_cmd and wt_root_path:
+                if _git_repo_root(exec_cwd) != str(wt_root_path):
+                    raise RuntimeError("Verification changed checkout root")
+                kind, guard_err, changed_files, _ = check_git_guardrails(
+                    exec_cwd, allowed_paths=allowed_paths, forbidden_paths=forbidden_paths,
+                    anti_cheat=anti_cheat,
+                )
+                if kind:
+                    valid_now = False
+                    scope_violation = kind == "SCOPE_VIOLATION"
+                    anti_cheat_violation = kind == "ANTI_CHEAT_VIOLATION"
 
             if valid_now:
                 patch_saved: str | None = None
@@ -6535,6 +6549,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     delivery.register(sub)
     evolution.register(sub)
+    pipeline.register(sub)
     return p
 
 

@@ -1,27 +1,11 @@
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import agent_pool as ap
 import delivery as d
 import evolution as ev
-
-
-@pytest.fixture
-def repo(tmp_path, monkeypatch):
-    for key in ("GIT_AUTHOR", "GIT_COMMITTER"):
-        monkeypatch.setenv(key + "_NAME", "Pool Test")
-        monkeypatch.setenv(key + "_EMAIL", "test@example.org")
-    root = tmp_path / "repo"
-    root.mkdir()
-    d.git(root, "init", "-q")
-    (root / "cost").write_text("20\n")
-    d.git(root, "add", "cost")
-    d.git(root, "commit", "-qm", "base")
-    return root
 
 
 def test_only_owned_checkout_can_rollback_and_remove(tmp_path, repo):
@@ -184,3 +168,62 @@ def test_land_refuses_existing_branch_and_changed_bytes(repo, tmp_path):
     Path(entry["patch"]).write_text("modified")
     with pytest.raises(ValueError):
         d.land(*args, dict(cfg, branch="feat/other"), tmp_path)
+
+
+def test_tournament_repairs_objections_then_rebenchmarks(repo, tmp_path):
+    def runner(folder, tasks, cfg):
+        rows = fake_pool(folder, tasks, cfg)
+        for tid, row in rows.items():
+            if tid.startswith("rt_") and "_fix" not in tid:
+                d.save(row["out"], CONCERN)
+            if tid.endswith("_fix"):
+                path = Path(row["patch"])
+                path.write_text(d.read(path).replace("+10", "+9"))
+        return rows
+
+    report = ev.tournament(config(repo), tmp_path / "arena", runner)
+    assert report["champion"]["id"].endswith("_fix")
+    assert report["champion"]["gain_pct"] == 55
+    assert d.approved(report["champion"], 2)
+    report["champion"]["base"] = "different"
+    assert not d.approved(report["champion"], 2)
+
+
+def test_checkpoint_miss_does_not_accept_stale_text(tmp_path, repo):
+    task = dict(
+        id="old",
+        backend="kimi",
+        model="test",
+        mode="readonly",
+        cwd=str(repo),
+        prompt="new",
+        out=str(tmp_path / "previous.md"),
+        output_mode="text",
+        min_items=1,
+        min_chars=1,
+        required_keys=[],
+        retries=0,
+        timeout=20,
+        reasoning_effort=None,
+        add_dirs=[],
+    )
+    Path(task["out"]).write_text("previous output")
+
+    def worker(**kwargs):
+        return ap.RunResult(rc=0, stdout="", stderr="", assistant_text="", duration_s=0)
+
+    r = ap.execute_task(
+        task,
+        binaries={"kimi": "mock"},
+        cfg_base=tmp_path,
+        log_dir=tmp_path,
+        gate=ap.AdaptiveConcurrencyGate(max_limit=1, adaptive=False),
+        stagger_idx=0,
+        stagger_s=0,
+        backoff_base_s=0,
+        backoff_max_s=0,
+        inner_retries=0,
+        force=False,
+        worker_fn=worker,
+    )
+    assert not r["ok"] and r["error_kind"] == "INVALID_OUTPUT"

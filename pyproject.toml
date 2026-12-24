@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-pool"
-version = "0.1.0"
+version = "3.0.0"
 description = "High-concurrency headless agent orchestrator (10-100+ parallel workers), live Raft Sketch monitor, and W3C DTCG design token system."
 readme = "README.md"
 license = { file = "LICENSE" }

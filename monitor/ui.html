@@ -1152,6 +1152,14 @@ html.dark .qbar-mark { background: var(--raft-yellow); }
           <div class="panel-box" id="secCompactQuotas"></div>
         </section>
 
+        <section id="wrapOutcomes" class="hidden" aria-label="流水线验收与收益">
+          <div class="sec-head">
+            <label class="sec-title" for="outcomeSelector">流水线验收与收益</label>
+            <select id="outcomeSelector" class="raft-btn sm" onchange="renderOutcomes(lastData.outcomes)"></select>
+          </div>
+          <div id="outcomeStats" class="kpi-grid"></div>
+        </section>
+
         <!-- 4. Full Quotas View (shown when user switches to '配额与路由') -->
         <div id="wrapQuotas" class="hidden">
           <div class="sec-head">
@@ -1388,6 +1396,7 @@ function setView(v) {
     b.setAttribute('aria-pressed', String(active));
   });
   $('#pageTitle').textContent = VIEW_TITLES[v] || v;
+  if (v !== 'overview') $('#wrapOutcomes').classList.add('hidden');
   $('#secStats').classList.toggle('hidden', v !== 'overview');
   $('#secOverviewSplit').classList.toggle('hidden', v !== 'overview');
   $('#wrapLive').classList.toggle('hidden', v !== 'overview' && v !== 'live');
@@ -1527,6 +1536,30 @@ function renderStats(t) {
     kpiCard('Throughput', t.rate_per_min ? t.rate_per_min.toFixed(1) + ' <span class="of">/min</span>' : '—', `排队 ${fmtNum(t.pending)} · 失败 ${fmtNum(t.fail)}`, t.fail ? 'red' : (t.rate_per_min ? 'green' : ''), t.fail ? 'tone-coral' : 'tone-lime') +
     kpiCard('Tokens', tokVal, tokSub, '', 'tone-lavender') +
     kpiCard('Proxy 429', fmtCompact(r429), rErr ? `5xx/net ${fmtCompact(rErr)}` : '5xx=0 · net=0', rErr ? 'amber' : '', rErr ? 'tone-orange' : 'tone-lavender'));
+}
+
+function renderOutcomes(rows = []) {
+  $('#wrapOutcomes').classList.toggle('hidden', !rows.length);
+  if (!rows.length) return;
+  const sel = $('#outcomeSelector');
+  const selected = rows.find(row => row.id === sel.value) || rows[0];
+  const labels = {running: '执行中', partial: '部分验收', done: '已验收', blocked: '阻塞', deferred: '待续跑'};
+  const options = rows.map(o => [o.id, labels[o.status] + ' · ' + fmtClock(o.updated_at) + ' · ' + o.id]);
+  if (JSON.stringify(options) !== sel.dataset.options) {
+    sel.replaceChildren(...options.map(([id, label]) => new Option(label, id)));
+    sel.dataset.options = JSON.stringify(options);
+    sel.value = selected.id;
+  }
+  const r = selected;
+  const pct = x => Number.isFinite(x) ? x + '%' : '—';
+  const range = r.gain_min === r.gain_max ? pct(r.gain_min) : pct(r.gain_min) + ' – ' + pct(r.gain_max);
+  setHTML('#outcomeStats',
+    kpiCard('仓库门禁', r.gated + ' / ' + r.planned, '待完成 ' + r.pending + ' · 隔离 ' + r.held, '', 'tone-cyan') +
+    kpiCard('候选通过率', pct(r.pass_pct), '复审否决率 ' + pct(r.reject_pct), '', '') +
+    kpiCard('修复挽回率', pct(r.recovery_pct), '挽回 ' + r.recovered + ' · 反例 ' + r.cases, '', 'tone-lime') +
+    kpiCard('每百点额度修复数', r.fixes_per_100 ?? '—', '通过门禁的修复 ' + r.fixes, '', '') +
+    kpiCard('MR 合入率', pct(r.merge_pct), '合入 ' + r.merged + ' / ' + r.published + ' · 回归率 ' + pct(r.regression_pct) + '（已观察 ' + r.regression_observed + '）', '', '') +
+    kpiCard('性能收益', range, '合流后基准实测范围', '', 'tone-lavender'));
 }
 
 function renderSparkline(series, t, host) {
@@ -2186,6 +2219,7 @@ function render(d) {
   renderRouteIndicators(d.quota);
   if (currentView === 'overview') {
     renderStats(d.totals);
+    renderOutcomes(d.outcomes);
     renderSparkline(d.series, d.totals, d.host);
     renderCompactQuotas(d.quota);
   }

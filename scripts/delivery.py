@@ -125,6 +125,10 @@ def run_pool(folder, tasks, cfg):
         sys.executable,
         str(Path(__file__).with_name("agent_pool.py")),
         "run",
+        "--backend",
+        models.split("/", 1)[0],
+        "--model",
+        models.split(",", 1)[0].split("/", 1)[1],
         "--tasks",
         str(source),
         "--report",
@@ -252,10 +256,14 @@ def apply(root, entries, base, count):
     return git(root, "write-tree")
 
 
-def gate(repo, base, entries, cfg, folder):
+def gate(repo, base, entries, cfg, folder, validate=None):
+    if not str(cfg.get("final_gate_cmd") or "").strip():
+        raise ValueError("Missing final gate")
     folder.mkdir(parents=True, exist_ok=True)
     with checkout(repo, base) as root:
         tree = apply(root, entries, base, cfg.get("redteam", 2))
+        if validate:
+            validate(root)
         with (folder / "gate.log").open("w") as log:
             subprocess.run(
                 cfg["final_gate_cmd"],
@@ -286,6 +294,8 @@ def land(repo, base, entries, cfg, folder):
     if subprocess.run(["git", "-C", repo, "show-ref", "--verify", "--quiet", ref]).returncode != 1:
         raise ValueError("Refusing to replace branch " + branch)
     tree = gate(repo, base, entries, cfg, folder)
+    if cfg.get("expected_tree", tree) != tree:
+        raise ValueError("Gate tree changed before publication")
     with checkout(repo, base) as root:
         if apply(root, entries, base, cfg.get("redteam", 2)) != tree:
             raise ValueError("Tree changed after gate")

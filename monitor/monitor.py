@@ -679,6 +679,34 @@ def _invalidate_collect_cache():
     _collect_cache_at = 0.0
 
 
+def recent_outcomes():
+    """Read only aggregate numbers from the newest pipeline receipts."""
+    root = Path(os.environ.get("AGENT_POOL_STATE", Path.home() / ".local/state/agent-pool"))
+    fields = ("updated_at", "planned", "gated", "cases", "recovered", "recovery_pct", "pass_pct",
+              "reject_pct", "fixes_per_100", "merged", "published", "merge_pct",
+              "regression_pct", "regression_observed", "fixes", "held", "pending")
+    records = []
+    for path in (root / "outcomes").glob("*.json"):
+        try:
+            if not path.is_symlink() and re.fullmatch("[0-9a-f]{64}", path.stem):
+                records.append((path.stat().st_mtime, path))
+        except OSError:
+            continue
+    outcomes = []
+    for _, path in sorted(records, reverse=True)[:10]:
+        try:
+            data = json.loads(path.read_text())
+            if not isinstance(data, dict) or data.get("status") not in ("running", "partial", "done", "deferred", "blocked"):
+                continue
+            row = {key: data.get(key) if type(data.get(key)) in (int, float) else None for key in fields}
+            gains = [n for n in data.get("gains_pct", []) if type(n) in (int, float)]
+            outcomes.append(dict(row, id=path.stem[:10], status=data["status"],
+                                 gain_min=min(gains, default=None), gain_max=max(gains, default=None)))
+        except (OSError, TypeError, ValueError):
+            continue
+    return outcomes
+
+
 def _collect_fresh():
     global _last_live
     now = time.time()
@@ -746,6 +774,7 @@ def _collect_fresh():
         "host": host,
         "series": series,
         "totals": totals,
+        "outcomes": recent_outcomes(),
         "quota": quota_snap,
         "pools": live_views + finished,
     }

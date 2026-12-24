@@ -160,3 +160,15 @@ class MonitorScalingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_outcomes_only_returns_aggregate_data(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_POOL_STATE", str(tmp_path))
+    root = tmp_path / "outcomes"
+    root.mkdir()
+    (root / ("a" * 64 + ".json")).write_text(json.dumps(dict(
+        status="done", planned=3, gated=2, gains_pct=[7, 12], prompt="unpublished", votes=["private"])))
+    (root / ("b" * 64 + ".json")).write_text("invalid")
+    first, = monitor.recent_outcomes()
+    assert (first["planned"], first["gain_min"], first["gain_max"]) == (3, 7, 12)
+    assert first["regression_pct"] is None and "prompt" not in first and "votes" not in first
