@@ -11,6 +11,13 @@ description: >-
 
 Orchestrate **10–100+ parallel headless workers** on **Kimi Code (`kimi`)** or **Qoder CLI (`qodercli`)** using `scripts/agent_pool.py`, bypassing session concurrency ceilings and config-file lock contention.
 
+## Wait for completion without polling
+
+- Before launching a background batch, chain dependent stages on process exit or completion events. Arrange one final notification for the whole batch. If events are unavailable, use a blocking wait or a single check at the agreed deadline.
+- After launch, let the parent session go idle. Do not repeatedly run `agent-pool status`, read logs or reports, refresh the dashboard, or schedule recurring wakeups. The dashboard can keep refreshing independently.
+- If the user asks for progress, take one snapshot. If a failure or safety alert needs intervention, investigate it promptly. Resume waiting after handling the request or alert.
+- At completion, check the exit status, final `pool_report.json` and required gates. Report once, separating new successes, skips, failures and unfinished work. A deadline alone does not establish completion.
+
 ## Core Commands
 
 ```bash
@@ -38,8 +45,10 @@ python3 scripts/agent_pool.py run \
   --verify-cmd 'pytest -q tests/focused' \
   --concurrency 16 --report /tmp/fix_report.json
 
-# Monitor live progress, retry failures, merge & deduplicate
+# One progress snapshot on request or when investigating an alert
 python3 scripts/agent_pool.py status --report /tmp/pool_report.json
+
+# Retry failures and merge reports after the batch finishes
 python3 scripts/agent_pool.py retry --report /tmp/pool_report.json --in-place --concurrency 16
 python3 scripts/agent_pool.py merge --report /tmp/wave1.json --report /tmp/wave1.retry.json --dedup --out /tmp/merged.json
 
