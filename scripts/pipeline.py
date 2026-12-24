@@ -475,7 +475,17 @@ def reconcile(root, evidence):
                 or receipt.get("url", item["url"]) != item["url"]
             ):
                 raise ValueError("Wrong merge request or head")
-            receipt.update({k: item[k] for k in ("url", "status", "regressed") if k in item})
+            if "regressed" in item and (
+                item["status"] != "merged" or not isinstance(item["regressed"], bool)
+            ):
+                raise ValueError("Regression evidence requires a boolean on a merged request")
+            prior = receipt.get("regressed") if receipt.get("status") == "merged" else None
+            receipt.update({k: item[k] for k in ("url", "status") if k in item})
+            observed = item.get("regressed", prior)
+            if item["status"] == "merged" and isinstance(observed, bool):
+                receipt["regressed"] = observed
+            else:
+                receipt.pop("regressed", None)
         if "quota_points" in evidence:
             value = float(evidence["quota_points"])
             if not 0 < value < float("inf"):

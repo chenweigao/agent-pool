@@ -154,19 +154,34 @@ def run_pool(folder, tasks, cfg):
     rc = subprocess.run(args, pass_fds=tuple(cfg.get("_locks", ()))).returncode
     obj = load(report)
     ids = [t["id"] for t in tasks]
+    rows = obj.get("results")
+    counters = ("done", "total", "ok", "fail", "skipped", "in_flight_count", "pending")
     if (
-        rc != int(bool(obj["fail"]))
-        or obj["status"] != "done"
+        not isinstance(rows, list)
+        or any(type(obj.get(k)) is not int for k in counters)
+        or any(
+            not isinstance(r, dict)
+            or not isinstance(r.get("id"), str)
+            or not isinstance(r.get("ok"), bool)
+            or not isinstance(r.get("skipped", False), bool)
+            or (r.get("skipped") and not r["ok"])
+            for r in rows
+        )
+        or rc != int(bool(obj["fail"]))
+        or obj.get("status") != "done"
         or obj.get("aborted_reason")
         or obj["in_flight_count"]
         or obj["pending"]
         or obj["done"] != obj["total"]
         or obj["total"] != len(ids)
         or len(set(ids)) != len(ids)
-        or sorted(x["id"] for x in obj["results"]) != sorted(ids)
+        or sorted(x["id"] for x in rows) != sorted(ids)
+        or obj["ok"] != sum(r["ok"] for r in rows)
+        or obj["fail"] != len(rows) - obj["ok"]
+        or obj["skipped"] != sum(r.get("skipped", False) for r in rows)
     ):
         raise RuntimeError(f"Incomplete pool: {report}")
-    return {r["id"]: r for r in obj["results"]}
+    return {r["id"]: r for r in rows}
 
 
 def review(folder, entries, cfg, runner=run_pool):

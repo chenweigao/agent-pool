@@ -19,24 +19,34 @@ def sha(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def _commit(cwd, ref):
+    proc = subprocess.run(
+        ["git", "-C", cwd, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    return proc.stdout.strip() if not proc.returncode else None
+
+
 def identity(task, memory=None):
     cwd = Path(task["cwd"]).resolve()
     ref = task.get("worktree_base") or "HEAD"
     try:
-        proc = subprocess.run(
-            ["git", "-C", cwd, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
+        base = _commit(cwd, ref)
+        if not base and (
+            task.get("worktree_base")
+            or task.get("worktree", "none") != "none"
+            or any((p / ".git").exists() for p in [cwd, *cwd.parents])
+        ):
+            return None
+        if task.get("worktree", "none") == "none" and ref != "HEAD":
+            # In-place workers run at cwd HEAD, so bind it alongside the pinned base.
+            head = _commit(cwd, "HEAD")
+            if not head:
+                return None
+            base = [base, head]
     except (OSError, subprocess.TimeoutExpired):
-        return None
-    base = proc.stdout.strip() if not proc.returncode else None
-    if not base and (
-        task.get("worktree_base")
-        or task.get("worktree", "none") != "none"
-        or any((p / ".git").exists() for p in [cwd, *cwd.parents])
-    ):
         return None
     data = dict(task, cwd=str(cwd))
     if task.get("model_pool"):

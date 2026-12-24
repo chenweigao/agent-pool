@@ -44,18 +44,28 @@ def measure(root, spec):
             obj = json.loads(text.strip().splitlines()[-1])
             if not isinstance(obj, dict) or "metric" not in obj:
                 raise ValueError("Expected a metric object")
-        metric = float(obj["metric"])
         points = obj.get("anchors", {})
-        if not math.isfinite(metric) or any(not math.isfinite(v) for v in points.values()):
-            raise ValueError("Nonfinite benchmark")
+        details = obj.get("details", {})
+        if not isinstance(points, dict) or not isinstance(details, dict):
+            raise ValueError("Invalid benchmark output")
+        try:
+            metric = float(obj["metric"])
+            if isinstance(obj["metric"], bool) or any(
+                isinstance(v, bool) or not isinstance(v, (int, float)) for v in points.values()
+            ):
+                raise ValueError("Invalid benchmark output")
+            if not math.isfinite(metric) or any(not math.isfinite(v) for v in points.values()):
+                raise ValueError("Nonfinite benchmark")
+        except (TypeError, OverflowError) as exc:
+            raise ValueError("Invalid benchmark output") from exc
         if i and (
             set(points) != set(anchors)
             or obj.get("unit") != unit
-            or obj.get("details", {}).get("sha256") != checksum
+            or details.get("sha256") != checksum
         ):
             raise ValueError("Inconsistent benchmark samples")
         unit = obj.get("unit")
-        checksum = obj.get("details", {}).get("sha256")
+        checksum = details.get("sha256")
         samples.append(metric)
         for k, v in points.items():
             anchors.setdefault(k, []).append(v)
@@ -66,7 +76,7 @@ def measure(root, spec):
         samples=samples,
         unit=unit,
         anchors={k: statistics.median(v) for k, v in anchors.items()},
-        details=obj.get("details", {}),
+        details=details,
     )
 
 
