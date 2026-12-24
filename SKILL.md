@@ -74,3 +74,14 @@ python3 monitor/monitor.py --host 127.0.0.1 --port 8130
 - **W3C DTCG Tokens**: `design/raft-sketch.tokens.json`
 - **CSS Variables + `.raft-frame-double`**: `design/raft-sketch.css`
 - **Double Hand-Drawn Technical Diagrams (`Outer-B + Card-A`)**: `skills/raft-sketch-design/scripts/sketchify-svg.ts` & `design/outer-b-card-a-specimen.svg`
+
+## Verified delivery
+
+- Keep the scripts together. A resume requires a success receipt for the same normalized task, resolved Git commit, verification policy, output and patch bytes. Legacy outputs alone are cache misses. Use isolated clones for repositories with shared `core.worktree`.
+- For a tournament, use `agent-pool evolve --spec arena.json` with explicit model routes, a repository, base, name, objective, target paths, correctness and benchmark commands. Benchmarks print a final JSON object with a numeric `metric` and optional numeric `anchors`. Use `details.sha256` for a semantic output digest.
+- A ranked candidate needs at least two complete independent PASS votes with empty critical and major arrays. Missing reviews and serious objections block delivery. Retry infrastructure failures separately. Only the accepted finalist gets a winner patch and a manifest.
+- `agent-pool land --manifest manifest.json --branch feat/result --final-gate-cmd 'make test' --report-out result.json` validates the reviewed tree in a disposable, independent checkout and creates a new local branch. An existing branch stops delivery. Use trusted manifests and shell commands only.
+
+## Resumable pipelines
+
+For multi-repository batches, follow [the pipeline guide](docs/pipeline.md). Preview ownership and capacity with `agent-pool pipeline plan --spec pipeline.json`. Run once with `agent-pool pipeline run --spec pipeline.json --state /path/to/private/run`. Use a process-exit notification and rerun the same command only for recovery or added work. Report deferred, blocked, rejected, held and gated tasks separately. Only use an explicit, authorized publisher. Record measured usage and observed merge outcomes with `pipeline record`.

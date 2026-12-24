@@ -1540,6 +1540,8 @@ class V25WorkStealingAndFastResumeTests(unittest.TestCase):
             }
             tasks = [agent_pool.normalize_task({"id": f"ws_{i:02d}", "prompt": f"task {i}"}, defaults, i) for i in range(20)]
 
+            for task in tasks[:3]:
+                agent_pool.checkpoints.save(task, agent_pool.checkpoints.identity(task), {}, agent_pool.atomic_write_text)
             counts_by_model = {"openai/gpt-4.1": 0, "qwen/qwen-max": 0}
             cnt_lock = threading.Lock()
 

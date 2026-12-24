@@ -47,6 +47,8 @@ Interactive agent sessions (IDE chats, ACP threads, desktop tabs) are great for 
 
 ## Quick Start
 
+The [verified pipeline guide](docs/pipeline.md) covers goal-driven file grouping, quota reservations, independent review, bounded repair, resumable gates and outcome accounting.
+
 ### Install (One-Line, Zero Python Dependencies)
 
 ```bash

@@ -53,7 +53,13 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
-VERSION = "2.7.0"
+if __package__:
+    from . import checkpoints, delivery, evolution, pipeline
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import checkpoints, delivery, evolution, pipeline
+
+VERSION = "3.0.0"
 
 try:
     from . import quota_ledger as _quota_ledger
@@ -213,17 +219,7 @@ def _cleanup_all() -> None:
         except Exception:
             pass
     for repo_root, wt_path in worktrees:
-        try:
-            subprocess.run(
-                ["git", "-C", repo_root, "worktree", "remove", "--force", wt_path],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                timeout=15,
-            )
-        except Exception:
-            shutil.rmtree(wt_path, ignore_errors=True)
-        with _CLEANUP_LOCK:
-            _ACTIVE_WORKTREES.discard((repo_root, wt_path))
+        _remove_task_worktree(repo_root, Path(wt_path))
     for root in roots:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -2611,7 +2607,10 @@ def _git_repo_root(cwd: str) -> str | None:
             timeout=10,
         )
         if proc.returncode == 0 and proc.stdout.strip():
-            return str(Path(proc.stdout.strip()).resolve())
+            root = Path(proc.stdout.strip()).resolve(strict=True)
+            if ".git" in root.parts:
+                return None
+            return str(root) if Path(cwd).resolve(strict=True).is_relative_to(root) else None
     except Exception:
         pass
     return None
@@ -2628,6 +2627,11 @@ def _create_task_worktree(
     repo_root = _git_repo_root(cwd)
     if not repo_root:
         raise ValueError(f"worktree requested but cwd is not a git repository: {cwd}")
+    shared = subprocess.run(["git", "-C", repo_root, "config", "--local", "--get", "core.worktree"],
+                            capture_output=True, timeout=10)
+    if shared.returncode != 1:
+        raise ValueError("Refusing linked checkout with shared or unreadable core.worktree")
+    worktree_root = worktree_root.resolve()
     cwd_resolved = str(Path(cwd).resolve())
     rel_sub = os.path.relpath(cwd_resolved, repo_root)
     worktree_root.mkdir(parents=True, exist_ok=True)
@@ -2642,26 +2646,31 @@ def _create_task_worktree(
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout).strip()[-240:]
         raise RuntimeError(f"git worktree add failed for {repo_root} ({ref}): {detail}")
+    if _git_repo_root(str(wt_path)) != str(wt_path) or wt_path.is_symlink():
+        raise RuntimeError("Unexpected Git worktree root. Leaving checkout untouched.")
     with _CLEANUP_LOCK:
         _ACTIVE_WORKTREES.add((repo_root, str(wt_path)))
     exec_cwd = str(wt_path if rel_sub in (".", "") else (wt_path / rel_sub))
+    if not Path(exec_cwd).resolve().is_relative_to(wt_path) or _git_repo_root(exec_cwd) != str(wt_path):
+        _remove_task_worktree(repo_root, wt_path)
+        raise ValueError("Invalid worktree subdirectory")
     return repo_root, wt_path, exec_cwd
 
 
 def _remove_task_worktree(repo_root: str, wt_path: Path) -> None:
-    wt_str = str(wt_path)
+    pair = (repo_root, str(wt_path))
+    with _CLEANUP_LOCK:
+        if pair not in _ACTIVE_WORKTREES:
+            return
+        _ACTIVE_WORKTREES.remove(pair)
+    if (wt_path.is_symlink() or not (wt_path / ".git").is_file()
+            or _git_repo_root(str(wt_path)) != str(wt_path) or _git_repo_root(repo_root) != repo_root):
+        return
     try:
-        subprocess.run(
-            ["git", "-C", repo_root, "worktree", "remove", "--force", wt_str],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=30,
-        )
-    except Exception:
-        shutil.rmtree(wt_path, ignore_errors=True)
-    finally:
-        with _CLEANUP_LOCK:
-            _ACTIVE_WORKTREES.discard((repo_root, wt_str))
+        subprocess.run(["git", "-C", repo_root, "worktree", "remove", "--force", str(wt_path)],
+                       capture_output=True, check=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"Worktree retained at {wt_path}: {exc}", file=sys.stderr)
 
 
 def git_changed_files(cwd: str) -> list[tuple[str, str]]:
@@ -2703,11 +2712,30 @@ def git_changed_files(cwd: str) -> list[tuple[str, str]]:
     return uniq
 
 
-def _revert_git_files(cwd: str, rel_paths: list[str]) -> None:
+def _revert_git_files(cwd: str, rel_paths: list[str], *, expected_root: Path | None = None) -> None:
     """Revert tracked files to HEAD and remove untracked files for the given repo-relative paths."""
     repo_root = _git_repo_root(cwd)
-    if not repo_root or not rel_paths:
+    if not repo_root or not rel_paths or expected_root is None:
         return
+    if Path(repo_root) != expected_root.resolve(strict=True) or expected_root.is_symlink():
+        return
+    with _CLEANUP_LOCK:
+        if not any(path == str(expected_root) for _, path in _ACTIVE_WORKTREES):
+            return
+    for rp in rel_paths:
+        path = Path(rp)
+        if not path.parts or path.is_absolute() or ".." in path.parts or ".git" in path.parts:
+            return
+        parent = expected_root / path.parent
+        if parent.resolve() != expected_root.resolve() / path.parent:
+            return
+    status = subprocess.run(
+        ["git", "-C", repo_root, "ls-files", "--others", "--exclude-standard", "-z"],
+        capture_output=True, timeout=20,
+    )
+    if status.returncode:
+        return
+    others = set(status.stdout.split(b"\x00"))
     tracked: list[str] = []
     untracked: list[str] = []
     for rp in rel_paths:
@@ -2719,11 +2747,11 @@ def _revert_git_files(cwd: str, rel_paths: list[str]) -> None:
         )
         if chk.returncode == 0:
             tracked.append(rp)
-        else:
+        elif os.fsencode(rp) in others:
             untracked.append(rp)
     if tracked:
         subprocess.run(
-            ["git", "-C", repo_root, "checkout", "HEAD", "--", *tracked],
+            ["git", "--literal-pathspecs", "-C", repo_root, "checkout", "HEAD", "--", *tracked],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             timeout=20,
@@ -3376,28 +3404,12 @@ def execute_task(
             "error": f"Skipped by circuit breaker: {reason}",
         }
 
+    key = checkpoints.identity(task, memory_records)
     if not force:
-        ok_existing, count_existing = validate_output_file(
-            out_path,
-            output_mode=output_mode,
-            min_items=min_items,
-            max_items=max_items,
-            min_chars=min_chars,
-            required_keys=req_keys,
-        )
-        if ok_existing:
+        cached = checkpoints.lookup(task, key, validate_output_file)
+        if cached:
             _release_unconsumed_preacquired()
-            return {
-                "id": tid,
-                "backend": task["backend"],
-                "model": task["model"],
-                "ok": True,
-                "skipped": True,
-                "attempts": 0,
-                "sec": 0.0,
-                "out": str(out_path),
-                "size": count_existing,
-            }
+            return cached
 
     if not os.path.isdir(task["cwd"]):
         _release_unconsumed_preacquired()
@@ -3460,7 +3472,7 @@ def execute_task(
             wt_base_dir = (
                 Path(task["worktree_dir"])
                 if task.get("worktree_dir")
-                else ((log_dir / "worktrees") if wt_mode == "keep" else (cfg_base / "worktrees"))
+                else (log_dir / "worktrees")
             )
             wt_repo_root, wt_root_path, exec_cwd = _create_task_worktree(
                 task["cwd"],
@@ -3560,6 +3572,7 @@ def execute_task(
                     feedback=last_feedback_text,
                 )
 
+            old_output = checkpoints.stamp(out_path)
             stream_log_path = log_dir / f"{safe_tid}.a{attempt}.stream.log"
             on_act = (lambda n: tracker.mark_activity(tid, n)) if tracker is not None else None
             try:
@@ -3664,6 +3677,7 @@ def execute_task(
                 min_chars=min_chars,
                 required_keys=req_keys,
             )
+            valid_now = valid_now and old_output != checkpoints.stamp(out_path)
             if not valid_now and not res.timed_out and not getattr(res, "idle_timed_out", False) and res.rc == 0 and res.assistant_text:
                 if output_mode == "text":
                     if len(res.assistant_text.strip()) >= max(0, min_chars):
@@ -3687,6 +3701,10 @@ def execute_task(
                     required_keys=req_keys,
                 )
 
+            valid_now = (valid_now and res.rc == 0 and not res.timed_out and not res.idle_timed_out
+                         and old_output != checkpoints.stamp(out_path) and not out_path.is_symlink())
+            if wt_root_path and _git_repo_root(exec_cwd) != str(wt_root_path):
+                raise RuntimeError("Worker checkout changed, refusing verification or rollback")
             scope_violation = False
             anti_cheat_violation = False
             guard_err = ""
@@ -3702,7 +3720,7 @@ def execute_task(
                     valid_now = False
                     scope_violation = True
                     if wt_mode != "none" and violating_files and attempt < max_attempts:
-                        _revert_git_files(exec_cwd, violating_files)
+                        _revert_git_files(exec_cwd, violating_files, expected_root=wt_root_path)
                     try:
                         out_path.unlink()
                     except OSError:
@@ -3711,7 +3729,7 @@ def execute_task(
                     valid_now = False
                     anti_cheat_violation = True
                     if wt_mode != "none" and violating_files and attempt < max_attempts:
-                        _revert_git_files(exec_cwd, violating_files)
+                        _revert_git_files(exec_cwd, violating_files, expected_root=wt_root_path)
                     try:
                         out_path.unlink()
                     except OSError:
@@ -3722,6 +3740,7 @@ def execute_task(
             verify_verdict: dict[str, Any] | None = None
             if valid_now and verify_cmd:
                 verdict_path = log_dir / f"{safe_tid}.a{attempt}.verify.json"
+                verdict_path.unlink(missing_ok=True)
                 v_ok, verify_err, verify_verdict = run_verify_cmd(
                     verify_cmd,
                     task=task,
@@ -3739,6 +3758,18 @@ def execute_task(
                         out_path.unlink()
                     except OSError:
                         pass
+
+            if valid_now and verify_cmd and wt_root_path:
+                if _git_repo_root(exec_cwd) != str(wt_root_path):
+                    raise RuntimeError("Verification changed checkout root")
+                kind, guard_err, changed_files, _ = check_git_guardrails(
+                    exec_cwd, allowed_paths=allowed_paths, forbidden_paths=forbidden_paths,
+                    anti_cheat=anti_cheat,
+                )
+                if kind:
+                    valid_now = False
+                    scope_violation = kind == "SCOPE_VIOLATION"
+                    anti_cheat_violation = kind == "ANTI_CHEAT_VIOLATION"
 
             if valid_now:
                 patch_saved: str | None = None
@@ -3780,6 +3811,8 @@ def execute_task(
                     ok_result["verify_verdict"] = verify_verdict
                 if memory_injected_count > 0:
                     ok_result["memory_injected"] = memory_injected_count
+                if key == checkpoints.identity(task, memory_records):
+                    checkpoints.save(task, key, ok_result, atomic_write_text)
                 return ok_result
 
             combined_err = "\n".join(
@@ -3870,6 +3903,9 @@ def execute_task(
                     last_kind = "SHUTDOWN"
                     break
     finally:
+        if wt_mode == "keep" and wt_root_path is not None:
+            with _CLEANUP_LOCK:
+                _ACTIVE_WORKTREES.discard((wt_repo_root, str(wt_root_path)))
         _release_unconsumed_preacquired()
         if wt_mode == "auto" and wt_repo_root is not None and wt_root_path is not None:
             _remove_task_worktree(wt_repo_root, wt_root_path)
@@ -4391,30 +4427,9 @@ def _execute_pool(
     if not force:
         skipped_pre = 0
         for t in tasks:
-            out_path = Path(t["out"])
-            ok_ex, count_ex = validate_output_file(
-                out_path,
-                output_mode=t["output_mode"],
-                min_items=t["min_items"],
-                max_items=t.get("max_items"),
-                min_chars=t["min_chars"],
-                required_keys=t["required_keys"],
-            )
-            if ok_ex:
-                tracker.record_result(
-                    {
-                        "id": t["id"],
-                        "backend": t["backend"],
-                        "model": t["model"],
-                        "ok": True,
-                        "skipped": True,
-                        "attempts": 0,
-                        "sec": 0.0,
-                        "out": str(out_path),
-                        "size": count_ex,
-                    },
-                    flush_report=False,
-                )
+            cached = checkpoints.lookup(t, checkpoints.identity(t, memory_records), validate_output_file)
+            if cached:
+                tracker.record_result(cached, flush_report=False)
                 done_n += 1
                 skipped_pre += 1
             else:
@@ -6532,6 +6547,9 @@ def build_parser() -> argparse.ArgumentParser:
     sqy.add_argument("--json", action="store_true")
     sqy.set_defaults(func=cmd_quota_sync)
 
+    delivery.register(sub)
+    evolution.register(sub)
+    pipeline.register(sub)
     return p
 
 
