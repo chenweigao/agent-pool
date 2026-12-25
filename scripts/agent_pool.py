@@ -2799,14 +2799,14 @@ def export_git_patch(cwd: str, patch_path: Path) -> tuple[bool, int]:
     return True, len(combined)
 
 
-def scan_added_diff_for_anti_cheat(cwd: str) -> list[str]:
+def scan_added_diff_for_anti_cheat(cwd: str, base: str = "HEAD") -> list[str]:
     """Inspect newly added lines in git diff + untracked files for test-skip / lint-suppression cheating."""
     repo_root = _git_repo_root(cwd)
     if not repo_root:
         return []
     hits: list[str] = []
     proc = subprocess.run(
-        ["git", "-C", repo_root, "diff", "HEAD", "--unified=0"],
+        ["git", "-C", repo_root, "diff", base, "--unified=0"],
         capture_output=True,
         text=True,
         timeout=30,
@@ -2851,6 +2851,7 @@ def check_git_guardrails(
     allowed_paths: list[str],
     forbidden_paths: list[str],
     anti_cheat: bool,
+    guard_base: str = "HEAD",
 ) -> tuple[str | None, str, list[str], list[str]]:
     """Verify file-ownership & anti-cheat guardrails.
 
@@ -2882,7 +2883,7 @@ def check_git_guardrails(
             )
 
     if anti_cheat:
-        cheat_hits = scan_added_diff_for_anti_cheat(cwd)
+        cheat_hits = scan_added_diff_for_anti_cheat(cwd, guard_base)
         if cheat_hits:
             violating_files = sorted({h.split(":", 1)[0] for h in cheat_hits})
             return (
@@ -3072,6 +3073,7 @@ def normalize_task(raw: dict[str, Any], defaults: dict[str, Any], index: int) ->
         "feedback_on_retry": bool(feedback_raw),
         "worktree": wt_mode,
         "worktree_base": raw.get("worktree_base") or defaults.get("worktree_base"),
+        **({"seed_patch": raw["seed_patch"]} if "seed_patch" in raw else {}),
         "worktree_dir": os.path.expanduser(str(wt_dir_raw)) if wt_dir_raw else None,
         "patch_dir": os.path.expanduser(str(patch_dir_raw)) if patch_dir_raw else None,
         "allowed_paths": [str(p).strip() for p in allowed_raw if str(p).strip()],
@@ -3467,6 +3469,7 @@ def execute_task(
     exec_cwd = task["cwd"]
     wt_repo_root: str | None = None
     wt_root_path: Path | None = None
+    guard_base = "HEAD"
     if wt_mode in ("auto", "keep"):
         try:
             wt_base_dir = (
@@ -3480,7 +3483,11 @@ def execute_task(
                 worktree_root=wt_base_dir,
                 worker_slug=safe_tid,
             )
+            if "seed_patch" in task:
+                guard_base = pipeline.autofix.apply_seed(wt_root_path, task["seed_patch"], allowed_paths)
         except Exception as exc:
+            if wt_root_path is not None and wt_repo_root:
+                _remove_task_worktree(wt_repo_root, wt_root_path)
             _release_unconsumed_preacquired()
             return {
                 "id": tid,
@@ -3714,7 +3721,7 @@ def execute_task(
                     exec_cwd,
                     allowed_paths=allowed_paths,
                     forbidden_paths=forbidden_paths,
-                    anti_cheat=anti_cheat,
+                    anti_cheat=anti_cheat, guard_base=guard_base,
                 )
                 if v_kind == "SCOPE_VIOLATION":
                     valid_now = False
@@ -3764,7 +3771,7 @@ def execute_task(
                     raise RuntimeError("Verification changed checkout root")
                 kind, guard_err, changed_files, _ = check_git_guardrails(
                     exec_cwd, allowed_paths=allowed_paths, forbidden_paths=forbidden_paths,
-                    anti_cheat=anti_cheat,
+                    anti_cheat=anti_cheat, guard_base=guard_base,
                 )
                 if kind:
                     valid_now = False

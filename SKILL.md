@@ -85,3 +85,5 @@ python3 monitor/monitor.py --host 127.0.0.1 --port 8130
 ## Resumable pipelines
 
 For multi-repository batches, follow [the pipeline guide](docs/pipeline.md). Preview ownership and capacity with `agent-pool pipeline plan --spec pipeline.json`. Run once with `agent-pool pipeline run --spec pipeline.json --state /path/to/private/run`. Use a process-exit notification and rerun the same command only for recovery or added work. Report deferred, blocked, rejected, held and gated tasks separately. Only use an explicit, authorized publisher. Record measured usage and observed merge outcomes with `pipeline record`.
+
+For mechanical changes, start with the [tool-first recipe](docs/pipeline.md#tool-first-edits-and-acceptance). Use scoped deterministic fixes before assigning residual work. Keep independent reviews and strict final gates. Compare known failures by identity only with explicit approval. Configure bounded retries for transient failures. Read the terminal report first and inspect raw artifacts only for exceptions. Never infer spend from missing telemetry. Use direct push only for an explicitly authorized destination.

@@ -270,3 +270,192 @@ def test_resubmitted_rejected_bytes_never_get_a_fresh_vote(tmp_path, spec):
 
     result = p.execute(spec, tmp_path / "run", runner)
     assert len(votes) == 2 and result["gated"] == 0 and result["outcomes"] == {"rejected": 1}
+
+
+def local_tool(value):
+    return {
+        "fix": [sys.executable, "-c", f"from pathlib import Path; Path('cost').write_text('{value}\\n')"],
+        "check": [sys.executable, "-c", "from pathlib import Path; exit(int(Path('cost').read_text()) != 10)"],
+    }
+
+
+def measure(command, mode="strict"):
+    return {"name": "tests", "argv": [sys.executable, "-c", "import json; " + command], "mode": mode}
+
+
+def with_remote(repo, spec, tmp_path):
+    remote = tmp_path / "upstream.git"
+    d.git(repo, "init", "-q", "--bare", str(remote))
+    d.git(repo, "remote", "add", "origin", str(remote))
+    d.git(repo, "push", "-q", "origin", "HEAD:refs/heads/main")
+    cfg = spec["repos"]["test"]
+    cfg["base"] = "origin/main"
+    cfg["push"] = {"remote": "origin", "target": "main"}
+    return remote
+
+
+def test_tool_only_with_review_and_delivery(spec, tmp_path, repo):
+    remote = with_remote(repo, spec, tmp_path)
+    cfg = spec["repos"]["test"]
+    cfg["autofix"] = local_tool(10)
+    cfg["checks"] = [
+        measure('print(json.dumps(dict(tests={"example":"passed"}, diagnostics=["old"])))', "no_regression")
+    ]
+    spec["budget"]["routes"][0]["stages"] = ["review"]
+    root = tmp_path / "run"
+    report = p.execute(spec, root, fake_pool)
+    assert report["tools"] == {"ready": 1}
+    assert report["workers"]["stages"] == {"review": 2}
+    assert report["workers"]["reported_tokens"] is None
+    assert report["pushed"] == 1 and report["published"] == 0
+    assert report["status"] == "done" and report["checks"]["test"]["results"]["tests"]["ok"]
+    receipt = report["delivery"]["test"]
+    assert d.resolve(remote, "main") == receipt["head"] != d.resolve(repo, "HEAD")
+    assert d.git(remote, "show", "main:cost") == "10"
+    assert report == p.execute(spec, root, None)
+    assert (repo / "cost").read_text() == "20\n"
+
+
+def test_same_count_new_failure_blocks_before_push(spec, tmp_path, repo):
+    remote = with_remote(repo, spec, tmp_path)
+    cfg = spec["repos"]["test"]
+    cfg["checks"] = [
+        measure('print(json.dumps(dict(tests={}, diagnostics=[open("cost").read().strip()])))', "no_regression")
+    ]
+    root = tmp_path / "run"
+    with pytest.raises(d.AcceptanceError):
+        p.execute(spec, root, fake_pool)
+    report = d.load(root / "report.json")
+    assert report["status"] == "blocked" and report["reason"] and report["gated"] == 0
+    assert d.resolve(remote, "main") == d.resolve(repo, "HEAD") and not report["delivery"]
+    assert not d.git(repo, "branch", "--list", cfg["branch"])
+
+
+def test_uncertain_push_reconciles_read_only(spec, tmp_path, repo, monkeypatch):
+    remote = with_remote(repo, spec, tmp_path)
+    root = tmp_path / "run"
+    original = p.push_delivery.send
+
+    def lost_ack(*args):
+        original(*args)
+        raise TimeoutError("lost response")
+
+    monkeypatch.setattr(p.push_delivery, "send", lost_ack)
+    with pytest.raises(TimeoutError):
+        p.execute(spec, root, fake_pool)
+    assert d.load(root / "report.json")["pushed"] == 0
+    monkeypatch.setattr(p.push_delivery, "send", None)
+    report = p.execute(spec, root, None)
+    assert report["pushed"] == 1 and report["delivery"]["test"]["head"] == d.resolve(remote, "main")
+
+
+def test_worker_retry_only_for_transient_failures(spec, tmp_path):
+    spec["worker_retries"] = 1
+    calls = []
+
+    def runner(folder, tasks, cfg):
+        calls.extend(t["id"] for t in tasks)
+        if len(calls) == 1:
+            return {"a": {"ok": False, "error_kind": "TIMEOUT"}}
+        return fake_pool(folder, tasks, cfg)
+
+    root = tmp_path / "run"
+    report = p.execute(spec, root, runner)
+    assert calls == ["a", "a", "rt_a_r0", "rt_a_r1"]
+    assert report["gated"] == 1 and report["workers"]["failed"] == 1
+    assert report["workers"]["stages"] == {"edit": 2, "review": 2}
+    assert p.execute(spec, root, None) == report
+
+    def scope_violation(folder, tasks, cfg):
+        return {"a": {"ok": False, "error_kind": "SCOPE_VIOLATION"}}
+
+    report = p.execute(spec, tmp_path / "denied", scope_violation)
+    assert report["workers"]["failed"] == 1 and report["exceptions"]["a"] == "SCOPE_VIOLATION"
+
+
+def test_residual_patch_reaches_worker_and_is_reviewed_as_one_diff(spec, tmp_path, repo, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
+    binary = tmp_path / "kimi"
+    binary.write_text("""#!/usr/bin/env python3
+from pathlib import Path
+import json,sys
+if '--agent-file' in sys.argv:
+    out=json.dumps(dict(verdict='PASS',critical=[],major=[],summary='verified'))
+else:
+    assert Path('cost').read_text().strip() == '15'
+    Path('cost').write_text('10\\n')
+    out='edited'
+print(json.dumps(dict(role='assistant',content=out)))
+""")
+    binary.chmod(0o700)
+    spec["repos"]["test"]["autofix"] = local_tool(15)
+    root = tmp_path / "run"
+    report = p.execute(spec, root)
+    assert report["status"] == "done" and report["tools"] == {"residual": 1}
+    assert report["workers"]["stages"] == {"edit": 1, "review": 2}
+    patch = d.read(root / "gates/test/combined.patch")
+    assert "-20\n+10" in patch and "+15" not in patch
+    assert (repo / "cost").read_text() == "20\n"
+
+
+def test_strict_measurement_repeats_at_land(spec, tmp_path, repo):
+    cfg = spec["repos"]["test"]
+    marker = tmp_path / "ready"
+    marker.touch()
+    cfg["checks"] = [measure(
+        f'from pathlib import Path; ok=Path({str(marker)!r}).exists(); '
+        'print(json.dumps(dict(tests={"t":"passed" if ok else "skipped"}, diagnostics=[])))'
+    )]
+    root = tmp_path / "run"
+    p.execute(spec, root, fake_pool)
+    args = type("Args", (), {
+        "manifest": root / "gates/test/manifest.json", "branch": cfg["branch"], "spec": None,
+        "final_gate_cmd": cfg["final_gate_cmd"], "report_out": root / "land/report.json",
+    })
+    with pytest.raises(ValueError, match="--spec"):
+        d.cmd_land(args)
+    marker.unlink()
+    args.spec = tmp_path / "spec.json"
+    d.save(args.spec, spec)
+    with pytest.raises(d.AcceptanceError):
+        d.cmd_land(args)
+    assert not d.git(repo, "branch", "--list", cfg["branch"])
+
+
+def test_no_partial_delivery_on_stale_target_or_missing_ack(spec, tmp_path, repo, monkeypatch):
+    remote = with_remote(repo, spec, tmp_path)
+    root = tmp_path / "run"
+    original = d.resolve(remote, "main")
+    sent = []
+
+    def uncertain(*args):
+        sent.append(1)
+        raise TimeoutError("timeout")
+
+    monkeypatch.setattr(p.push_delivery, "send", uncertain)
+    with pytest.raises(TimeoutError):
+        p.execute(spec, root, fake_pool)
+    with pytest.raises(ValueError, match="pinned base"):
+        p.execute(spec, root, None)
+    assert sent == [1] and d.resolve(remote, "main") == original
+
+
+def test_push_policy_must_be_explicit(spec, tmp_path, repo):
+    with_remote(repo, spec, tmp_path)
+    cfg = spec["repos"]["test"]
+    cfg["branch"] = "main"
+    with pytest.raises(ValueError, match="distinct"):
+        p.plan(spec)
+    cfg.update(branch="feat/test", publish=["unused"])
+    with pytest.raises(ValueError, match="delivery method"):
+        p.plan(spec)
+
+
+def test_unchanged_is_not_an_edit_or_a_pass(spec, tmp_path, repo):
+    cfg = spec["repos"]["test"]
+    cfg["autofix"] = local_tool(20)
+    cfg["autofix"]["check"] = [sys.executable, "-c", "pass"]
+    report = p.execute(spec, tmp_path / "run", None)
+    assert report["status"] == "partial" and report["tools"] == {"unchanged": 1}
+    assert not report["gated"] and not report["workers"]["stages"]
