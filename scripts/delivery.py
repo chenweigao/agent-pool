@@ -271,6 +271,10 @@ def apply(root, entries, base, count):
     return git(root, "write-tree")
 
 
+class AcceptanceError(ValueError):
+    """A failed evidence check blocks the entire combination, including isolation retries."""
+
+
 def gate(repo, base, entries, cfg, folder, validate=None):
     if not str(cfg.get("final_gate_cmd") or "").strip():
         raise ValueError("Missing final gate")
@@ -296,6 +300,24 @@ def gate(repo, base, entries, cfg, folder, validate=None):
             or tree == git(root, "rev-parse", "HEAD^{tree}")
         ):
             raise ValueError("Gate changed the reviewed tree or tree was empty")
+        if cfg.get("checks"):
+            if __package__:
+                from . import acceptance
+            else:
+                import acceptance
+
+            evidence = Path(tempfile.mkdtemp(prefix="checks-", dir=folder))
+            try:
+                results = acceptance.compare(
+                    repo, base, root, cfg["checks"], evidence, cfg.get("gate_timeout", 1800)
+                )
+                if set(results) != {c["name"] for c in cfg["checks"]} or not all(
+                    r["ok"] is True for r in results.values()
+                ):
+                    raise ValueError("Missing acceptance evidence")
+                save(folder / "checks.json", {"base": base, "tree": tree, "evidence": str(evidence), "results": results})
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                raise AcceptanceError(f"{exc} (evidence: {evidence})") from exc
         patch = subprocess.check_output(["git", "-C", root, "diff", "--cached", "--binary"])
         (folder / "combined.patch").write_bytes(patch)
         return tree
@@ -325,6 +347,7 @@ def land(repo, base, entries, cfg, folder):
 def register(sub):
     parser = sub.add_parser("land", help="Gate a reviewed manifest and create a new local branch")
     parser.add_argument("--manifest", required=True)
+    parser.add_argument("--spec", help="Trusted original pipeline spec for structured checks")
     parser.add_argument("--branch", required=True)
     parser.add_argument("--final-gate-cmd", required=True)
     parser.add_argument("--report-out", required=True)
@@ -337,6 +360,25 @@ def cmd_land(args):
     entries = cfg["entries"]
     if not entries or any(e["repo_dir"] != repo for e in entries):
         raise ValueError("Empty or mixed repository manifest")
+    # Only run commands supplied by the operator. Never load executable checks from a manifest.
+    cfg.pop("checks", None)
+    if "checks_digest" in cfg or args.spec:
+        if not args.spec:
+            raise ValueError("Structured checks require the trusted --spec")
+        candidates = [
+            c for c in load(args.spec)["repos"].values()
+            if str(Path(c["repo_dir"]).expanduser().resolve()) == repo
+        ]
+        if len(candidates) != 1:
+            raise ValueError("Missing or ambiguous repository in spec")
+        spec = candidates[0]
+        if (
+            digest(spec.get("checks")) != cfg.get("checks_digest")
+            or resolve(repo, spec["base"]) != cfg["base"]
+            or spec["final_gate_cmd"] != args.final_gate_cmd
+        ):
+            raise ValueError("Changed checks, base or final gate")
+        cfg.update(checks=spec["checks"], gate_timeout=spec.get("gate_timeout", 1800))
     cfg.update(branch=args.branch, final_gate_cmd=args.final_gate_cmd)
     out = Path(args.report_out).resolve()
     result = land(repo, cfg["base"], entries, cfg, out.parent)

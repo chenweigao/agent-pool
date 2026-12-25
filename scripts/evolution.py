@@ -149,6 +149,12 @@ def evaluate(task, row, cfg, baseline):
             for f in files
         ):
             raise ValueError("Unexpected file scope")
+        if "autofix" in cfg:
+            if __package__:
+                from . import autofix
+            else:
+                import autofix
+            autofix.verify(root, cfg["autofix"], cfg.get("eval_timeout", 300))
         measures = score(root, cfg, baseline)
         if cfg.get("counterexample_cmd"):
             for saved in case_dir(cfg).glob("*.json"):

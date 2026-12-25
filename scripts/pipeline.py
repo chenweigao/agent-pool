@@ -13,20 +13,27 @@ from collections import Counter
 from pathlib import Path
 
 if __package__:
+    from . import acceptance, autofix, push_delivery
     from . import delivery as d
     from . import evolution as ev
     from . import scheduler as sched
 else:
+    import acceptance
+    import autofix
     import delivery as d
     import evolution as ev
+    import push_delivery
     import scheduler as sched
 
 
-def plan(spec):
+def plan(spec, prior=None):
     """Expand explicit file groups. A new run is required to change a pinned task."""
     seen, owners, repos = {}, {}, {}
     if not 0 <= spec.get("repairs", 2) <= 2 or spec.get("redteam", 2) < 2:
         raise ValueError("Require 0..2 repairs and at least two reviewers")
+    retries = spec.get("worker_retries", 0)
+    if type(retries) is not int or not 0 <= retries <= 2:
+        raise ValueError("Expected 0..2 worker retries")
     for name, raw in spec["repos"].items():
         if not re.fullmatch("[A-Za-z0-9_-]+", name):
             raise ValueError("Invalid repo name")
@@ -39,6 +46,24 @@ def plan(spec):
         ):
             raise ValueError("Each repository needs candidate and final gates")
         cfg = repos[name] = dict(raw, repo_dir=repo, base=d.resolve(repo, raw["base"]))
+        if "autofix" in cfg:
+            autofix.validate(cfg["autofix"])
+        if "checks" in cfg:
+            if not cfg["checks"]:
+                raise ValueError("Empty checks")
+            acceptance.validate(cfg["checks"])
+        if "push" in cfg:
+            push_delivery.validate(cfg["push"])
+            cfg["source_ref"] = raw["base"]
+            if prior and name in prior["delivery"]:
+                old = prior["plan"]["repos"][name]
+                receipt = prior["delivery"][name]
+                if cfg["source_ref"] == old.get("source_ref") and cfg["base"] == receipt["head"]:
+                    # Git advances the remote-tracking ref on a successful push.
+                    cfg["base"] = receipt["base"]
+            if "publish" in cfg or not cfg.get("branch") or cfg["branch"] == cfg["push"]["target"]:
+                raise ValueError("Use a distinct local branch and only one delivery method")
+            d.git(repo, "check-ref-format", "--branch", cfg["branch"])
         groups = cfg.pop("groups", []) + [{"paths": [path]} for path in cfg.pop("paths", [])]
         include = cfg.pop("include", [])
         if include:
@@ -101,6 +126,42 @@ def event(root, kind, **fields):
         print(json.dumps(dict(at=time.time(), event=kind, **fields)), file=f, flush=True)
 
 
+def prepass(work, task, cfg):
+    folder = work / "tools" / task["id"]
+    receipt = folder / "result.json"
+    if receipt.exists():
+        result = d.load(receipt)
+        if result["patch"] and d.sha(result["patch"]) != result["sha256"]:
+            raise ValueError("Tool patch changed")
+        return result
+    result = autofix.prepare(
+        cfg["repo_dir"], cfg["base"], task["paths"], cfg["autofix"], folder, cfg.get("eval_timeout", 300)
+    )
+    d.save(receipt, result)
+    return result
+
+
+def edit_jobs(root, work, jobs, policy, stage, runner, records):
+    """Retry only missing worker output, under a fresh admission for every attempt."""
+    rows = {}
+    for n in range(policy.get("worker_retries", 0) + 1):
+        if not jobs:
+            break
+        folder = work / ("workers" if not n else f"retry-{n}")
+        event(root, stage, ids=[j["id"] for j in jobs], retry=n)
+        rows.update(sched.dispatch(folder, jobs, policy, stage, runner))
+        jobs = [
+            job for job in jobs
+            if not rows[job["id"]].get("ok")
+            and rows[job["id"]].get("error_kind") in {
+                "TIMEOUT", "IDLE_TIMEOUT", "NETWORK_TRANSIENT", "PROCESS_CRASH", "INVALID_OUTPUT"
+            }
+        ]
+        for job in jobs:
+            records[job["id"]].setdefault("worker_errors", []).append(rows[job["id"]]["error_kind"])
+    return rows
+
+
 def run_wave(root, state, runner, locks):
     active = state["active"]
     folder = root / "waves" / str(active["number"])
@@ -113,7 +174,7 @@ def run_wave(root, state, runner, locks):
             break
         stage = "repair" if attempt else "edit"
         work = folder / str(attempt)
-        jobs = []
+        jobs, rows = [], {}
         for tid in pending:
             task, record = tasks[tid], records[tid]
             cfg = state["plan"]["repos"][task["repo"]]
@@ -129,9 +190,26 @@ def run_wave(root, state, runner, locks):
                     + "\nReproduced counterexamples: "
                     + json.dumps(record["cases"])
                 )
-            jobs.append(ev.edit_task(tid, cfg, work, goal, task["paths"]))
-        event(root, stage, ids=pending, attempt=attempt)
-        rows = sched.dispatch(work / "workers", jobs, policy, stage, runner)
+            job = ev.edit_task(tid, cfg, work, goal, task["paths"])
+            if not attempt and "autofix" in cfg:
+                tool = prepass(work, task, cfg)
+                record["tool"] = tool
+                if tool["status"] == "unchanged":
+                    record.update(status="unchanged", error="No patch to review")
+                    continue
+                if tool["status"] == "ready":
+                    patch = Path(job["patch_dir"]) / (tid + ".patch")
+                    patch.parent.mkdir(parents=True, exist_ok=True)
+                    patch.write_bytes(Path(tool["patch"]).read_bytes())
+                    if d.sha(patch) != tool["sha256"]:
+                        raise ValueError("Tool patch changed before evaluation")
+                    rows[tid] = {"ok": True, "patch": str(patch)}
+                elif tool["patch"]:
+                    job["seed_patch"] = {"patch": tool["patch"], "sha256": tool["sha256"]}
+                    job["prompt"] += "\nA local tool has already edited this worktree. Fix the remaining issues."
+            jobs.append(job)
+        workers = [job for job in jobs if job["id"] not in rows]
+        rows.update(edit_jobs(root, work, workers, policy, stage, runner, records))
         candidates = []
         for job in jobs:
             tid = job["id"]
@@ -217,12 +295,19 @@ def integrate(root, state):
         failures = (subprocess.SubprocessError, ValueError)
         try:
             tree = check(included, folder)
+        except d.AcceptanceError:
+            raise
         except failures:
             included = []
             for e in entries:
+                if len(entries) == 1:
+                    held.append(e["id"])
+                    break
                 try:
                     check([*included, e], folder / "isolate" / e["id"])
                     included.append(e)
+                except d.AcceptanceError:
+                    raise
                 except failures:
                     held.append(e["id"])
             tree = check(included, folder) if included else None
@@ -234,11 +319,16 @@ def integrate(root, state):
             key=key,
             sha256=d.sha(folder / "combined.patch") if tree else None,
         )
+        if tree and cfg.get("checks"):
+            snapshot["checks"] = d.load(folder / "checks.json")
         if tree and cfg.get("benchmark_cmd"):
             snapshot["gain_pct"] = d.load(folder / "bench.json")["gain_pct"]
         d.save(
             folder / "manifest.json",
-            dict(repo_dir=cfg["repo_dir"], base=cfg["base"], redteam=count, entries=included),
+            dict(
+                repo_dir=cfg["repo_dir"], base=cfg["base"], redteam=count, entries=included,
+                **({"checks_digest": d.digest(cfg["checks"])} if cfg.get("checks") else {}),
+            ),
         )
         state["gates"][name] = snapshot
         for tid in snapshot["included"]:
@@ -248,10 +338,60 @@ def integrate(root, state):
         d.save(root / "state.json", state)
 
 
+def begin_delivery(root, state, name, cfg, gate):
+    folder = root / "gates" / name
+    manifest = d.load(folder / "manifest.json")
+    if (
+        d.digest(
+            [dict(cfg, redteam=manifest["redteam"]), [e["review_key"] for e in manifest["entries"]]]
+        )
+        != gate["key"]
+    ):
+        raise ValueError("Gate manifest changed")
+    receipt = d.land(
+        cfg["repo_dir"],
+        cfg["base"],
+        manifest["entries"],
+        dict(cfg, redteam=manifest["redteam"], expected_tree=gate["tree"]),
+        folder,
+    )
+    state["delivery"][name] = dict(receipt, key=gate["key"])
+    d.save(root / "state.json", state)
+    if "checks" in cfg:
+        gate["checks"] = d.load(folder / "checks.json")
+    return receipt
+
+
+def deliver_push(root, state, name, cfg, gate):
+    receipt = state["delivery"].get(name)
+    if receipt:
+        if receipt.get("confirmed"):
+            return
+        # A previous send might have succeeded even if the process lost its reply.
+        push = cfg["push"]
+        push_delivery.preflight(cfg["repo_dir"], receipt["head"], push)
+        ack = {"head": receipt["head"], "remote": push["remote"], "ref": "refs/heads/" + push["target"], "confirmed": True}
+    else:
+        begin_delivery(root, state, name, cfg, gate)
+        receipt = state["delivery"][name]
+        ack = push_delivery.send(cfg["repo_dir"], receipt, cfg["push"])
+    if ack.get("head") != receipt["head"] or ack.get("confirmed") is not True:
+        raise ValueError("Unconfirmed direct push")
+    receipt.update(ack)
+    d.save(root / "state.json", state)
+    event(root, "pushed", repo=name, head=receipt["head"])
+
+
 def publish(root, state):
     """An uncertain external effect blocks replay. The hook must handle a stable idempotency key."""
+    for name, cfg in state["plan"]["repos"].items():
+        if "push" in cfg and name not in state["delivery"]:
+            push_delivery.preflight(cfg["repo_dir"], cfg["base"], cfg["push"])
     for name, gate in state["gates"].items():
         cfg = state["plan"]["repos"][name]
+        if "push" in cfg:
+            deliver_push(root, state, name, cfg, gate)
+            continue
         hook = cfg.get("publish")
         if not hook:
             continue
@@ -261,24 +401,7 @@ def publish(root, state):
             if state["delivery"][name].get("url"):
                 continue
             raise RuntimeError("Unconfirmed external delivery, reconcile receipt before retry")
-        folder = root / "gates" / name
-        manifest = d.load(folder / "manifest.json")
-        if (
-            d.digest(
-                [dict(cfg, redteam=manifest["redteam"]), [e["review_key"] for e in manifest["entries"]]]
-            )
-            != gate["key"]
-        ):
-            raise ValueError("Gate manifest changed")
-        receipt = d.land(
-            cfg["repo_dir"],
-            cfg["base"],
-            manifest["entries"],
-            dict(cfg, redteam=manifest["redteam"], expected_tree=gate["tree"]),
-            folder,
-        )
-        state["delivery"][name] = dict(receipt, key=gate["key"])
-        d.save(root / "state.json", state)
+        receipt = begin_delivery(root, state, name, cfg, gate)
         raw = subprocess.check_output(
             hook,
             cwd=cfg["repo_dir"],
@@ -300,7 +423,7 @@ def cross_check(root, state):
     command = policy.get("cross_gate_cmd")
     if not command:
         return
-    key = d.digest([command, state["gates"]])
+    key = d.digest([command, {name: g["key"] for name, g in state["gates"].items()}])
     if state.get("cross_gate") == key:
         return
     env = dict(os.environ)
@@ -351,6 +474,15 @@ def summary(state):
     )
     return dict(
         status=state["status"],
+        reason=state.get("reason"),
+        tools=dict(Counter(r["tool"]["status"] for r in results.values() if "tool" in r)),
+        exceptions={
+            tid: r.get("error", r["status"]) for tid, r in results.items() if r["status"] != "accepted"
+        },
+        held_ids=[tid for g in state["gates"].values() for tid in g["held"]],
+        checks={k: g["checks"] for k, g in state["gates"].items() if g.get("checks")},
+        pushed=sum(r.get("confirmed") is True for r in state["delivery"].values()),
+        delivery=state["delivery"],
         planned=len(tasks),
         completed=len(results),
         pending=len(tasks) - len(results),
@@ -377,10 +509,38 @@ def summary(state):
     )
 
 
+def worker_usage(root):
+    """Count terminal worker receipts once, including retries and excluding checkpoint hits."""
+    stages, routes = Counter(), Counter()
+    skipped = failed = tokens = missing = 0
+    patterns = ("workers", "retry-*", "review/try_*")
+    paths = (path for stage in patterns for path in (root / "waves").glob(f"*/*/{stage}/results/*.json"))
+    for path in paths:
+        result = d.load(path)
+        row = result["row"]
+        if row.get("skipped"):
+            skipped += 1
+            continue
+        stages[result.get("stage", "unknown")] += 1
+        routes[result.get("route", "unknown")] += 1
+        failed += not row["ok"]
+        values = (row.get("input_tokens"), row.get("output_tokens"))
+        if all(type(n) is int and n >= 0 for n in values) and sum(values):
+            tokens += sum(values)
+        else:
+            missing += 1
+    return {
+        "stages": dict(stages), "routes": dict(routes), "skipped": skipped, "failed": failed,
+        "reported_tokens": tokens if stages and not missing else None, "missing_token_counts": missing,
+    }
+
+
 def persist(root, state):
     d.save(root / "state.json", state)
     report = summary(state)
     report["id"] = d.digest(str(root))[:10]
+    if state["status"] != "running":
+        report["workers"] = worker_usage(root)
     d.save(root / "report.json", report)
     d.save(
         sched.home() / "outcomes" / (d.digest(str(root)) + ".json"), dict(report, updated_at=time.time())
@@ -392,9 +552,9 @@ def execute(spec, root, runner=d.run_pool):
     root = Path(root).resolve()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     with d.lock(root / "coordinator.lock") as handle:
-        proposed = plan(spec)
-        if (root / "state.json").is_file():
-            state = d.load(root / "state.json")
+        state = d.load(root / "state.json") if (root / "state.json").is_file() else None
+        proposed = plan(spec, state)
+        if state is not None:
             old = state["plan"]
             old_policy = dict(old["policy"])
             if state["status"] == "deferred":
@@ -415,6 +575,7 @@ def execute(spec, root, runner=d.run_pool):
                 plan=proposed, results={}, active=None, gates={}, baselines={}, delivery={}, wave=0
             )
         policy = proposed["policy"]
+        state.pop("reason", None)
         state["status"] = "running"
         persist(root, state)
         try:
@@ -430,7 +591,12 @@ def execute(spec, root, runner=d.run_pool):
                     if not todo:
                         break
                     todo.sort(key=lambda t: (-t["priority"], t["id"]))
-                    size = sched.capacity(policy, "edit", len(todo))["batch"]
+                    if "autofix" in proposed["repos"][todo[0]["repo"]]:
+                        size = policy.get("concurrency", 4)
+                        if size < 1:
+                            raise ValueError("Non-positive concurrency")
+                    else:
+                        size = sched.capacity(policy, "edit", len(todo))["batch"]
                     state["wave"] += 1
                     state["active"] = dict(number=state["wave"], ids=[t["id"] for t in todo[:size]])
                     d.save(root / "state.json", state)
@@ -445,6 +611,7 @@ def execute(spec, root, runner=d.run_pool):
                 publish(root, state)
                 state["status"] = "done"
         except sched.Deferred as exc:
+            state["reason"] = str(exc)
             state["status"] = "deferred"
             event(root, "deferred", reason=str(exc))
             try:
@@ -454,6 +621,7 @@ def execute(spec, root, runner=d.run_pool):
                 raise
         except Exception as exc:
             state["status"] = "blocked"
+            state["reason"] = str(exc)
             event(root, "blocked", reason=str(exc))
             raise
         finally:
@@ -469,7 +637,8 @@ def reconcile(root, evidence):
         for name, item in evidence.get("mrs", {}).items():
             receipt = state["delivery"][name]
             if (
-                item["head"] != receipt["head"]
+                "push" in state["plan"]["repos"].get(name, {})
+                or item["head"] != receipt["head"]
                 or item.get("status") not in ("open", "closed", "merged")
                 or not re.fullmatch(r"https://\S+", item["url"])
                 or receipt.get("url", item["url"]) != item["url"]

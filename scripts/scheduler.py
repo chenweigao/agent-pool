@@ -126,6 +126,9 @@ def dispatch(folder, tasks, cfg, stage, runner):
             tid = task["id"]
             row = rows[tid]
             files = {row[k]: d.sha(row[k]) for k in ("patch", "out") if row.get(k) and row.get("ok")}
-            d.save(folder / "results" / (tid + ".json"), dict(key=d.digest(task), row=row, artifacts=files))
+            d.save(
+                folder / "results" / (tid + ".json"),
+                {"key": d.digest(task), "row": row, "artifacts": files, "stage": stage, "route": grant["model_pool"]},
+            )
             results[tid] = row
     return results
